@@ -4,6 +4,7 @@
 #include <iosfwd>
 #include <map>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include "lenstra/rng.hpp"
@@ -16,13 +17,18 @@ struct Options {
   unsigned curves = 100;           // maximum number of ECM curves
   unsigned rounds = 40;            // extra Miller-Rabin rounds for large n
   bool verbose = false;
+  bool auto_params = true; // scale B1 / curves unless either was given
+  unsigned max_level = 5;  // 1..5, only used with auto_params
+  unsigned threads = 0;    // 0 -> hardware_concurrency (at least 1)
 };
 
-using Factors = std::map<mpz_class, unsigned>; // prime -> exponent, ordered by prime
+using Factors = std::map<mpz_class, unsigned>;                // prime -> exponent, ordered by prime
+using FactorBounds = std::pair<unsigned long, unsigned long>; // B1, B2 that found a prime
 
 struct Result {
   Factors primes;
-  std::vector<mpz_class> unfactored; // composite cofactors no method could split
+  std::vector<mpz_class> unfactored;        // composite cofactors no method could split
+  std::map<mpz_class, FactorBounds> bounds; // only filled when auto_params is on
   bool complete() const { return unfactored.empty(); }
 };
 

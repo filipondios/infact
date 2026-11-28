@@ -118,12 +118,12 @@ TEST_CASE("stage 2 finds a factor that stage 1 misses", "[montgomery][ecm]") {
 
   options.b2 = 0;
   std::ostringstream quiet_log;
-  lenstra::Rng quiet_rng{mpz_class(80)};
+  lenstra::Rng quiet_rng{mpz_class(25)};
   REQUIRE_FALSE(lenstra::ecm(n, options, quiet_rng, quiet_log).has_value());
 
   options.b2 = 20000;
   std::ostringstream log;
-  lenstra::Rng rng{mpz_class(80)};
+  lenstra::Rng rng{mpz_class(25)};
   const auto d = lenstra::ecm(n, options, rng, log);
   REQUIRE(d.has_value());
   REQUIRE(*d == 1009);

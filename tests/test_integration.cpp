@@ -54,7 +54,9 @@ TEST_CASE("CLI extremo a extremo: casos de la CLI", "[integration]") {
   const auto json = run({"-n", "561", "--json"});
   REQUIRE(json.code == 0);
   REQUIRE(json.out == "{\"number\": 561, \"prime\": false, \"factors\": {\"3\": 1, "
-                      "\"11\": 1, \"17\": 1}, \"b1\": 10000, \"curves\": 100}\n");
+                      "\"11\": 1, \"17\": 1}, \"b1\": 10000, \"curves\": 100, "
+                      "\"factor_bounds\": {\"3\": [2000, 200000], \"11\": [2000, 200000], "
+                      "\"17\": [2000, 200000]}}\n");
 
   const auto verbose = run({"-n", "15", "--seed", "7", "-v"});
   REQUIRE(verbose.code == 0);

@@ -39,14 +39,40 @@ TEST_CASE("ecm is reproducible for a fixed seed", "[ecm]") {
   const mpz_class n = mpz_class(1000003) * 1000033;
   std::ostringstream l1, l2;
   Rng a(mpz_class(99)), b(mpz_class(99));
-  const auto d1 = ecm(n, opts(1000, 100, true), a, l1);
-  const auto d2 = ecm(n, opts(1000, 100, true), b, l2);
+  std::optional<unsigned> w1, w2;
+  const auto d1 = ecm(n, opts(1000, 100, true), a, l1, &w1);
+  const auto d2 = ecm(n, opts(1000, 100, true), b, l2, &w2);
   REQUIRE(d1.has_value());
   REQUIRE(d1 == d2);
-  REQUIRE(l1.str() == l2.str());
+  REQUIRE(w1 == w2);
   REQUIRE(n % *d1 == 0);
   REQUIRE(*d1 > 1);
   REQUIRE(*d1 < n);
+}
+
+TEST_CASE("ecm keeps the same winner with 1, 2 and 4 threads", "[ecm][threads]") {
+  const mpz_class n = mpz_class(1000003) * 1000033;
+  Options options;
+  options.b1 = 1000;
+  options.curves = 100;
+  options.b2 = 0;
+  std::optional<unsigned> baseline;
+  mpz_class expected_factor;
+  for (unsigned threads : {1u, 2u, 4u}) {
+    options.threads = threads;
+    Rng rng{mpz_class(99)};
+    std::ostringstream log;
+    std::optional<unsigned> winner;
+    const auto d = ecm(n, options, rng, log, &winner);
+    REQUIRE(d.has_value());
+    if (threads == 1) {
+      baseline = winner;
+      expected_factor = *d;
+    }
+    INFO("threads = " << threads);
+    REQUIRE(*d == expected_factor);
+    REQUIRE(winner == baseline);
+  }
 }
 
 TEST_CASE("ecm logs one block per curve only when verbose", "[ecm]") {

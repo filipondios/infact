@@ -1,6 +1,8 @@
 #include "lenstra/cli.hpp"
 #include <CLI/CLI.hpp>
+#include <algorithm>
 #include <string>
+#include <thread>
 #include <utility>
 
 namespace lenstra {
@@ -56,7 +58,7 @@ std::optional<mpz_class> parse_integer(std::string_view text, Base base) {
   }
 
   const int radix = radix_of(base);
-  // Python only accepts a 0x/0b/0o prefix when it matches the requested base.
+  // A 0x/0b/0o prefix is only accepted when it matches the requested base.
   bool after_prefix = false;
   const auto has_prefix = [text](char lower) {
     return text.size() >= 2 && text[0] == '0' && (text[1] == lower || text[1] == lower - 'a' + 'A');
@@ -99,7 +101,7 @@ std::optional<mpz_class> parse_integer(std::string_view text, Base base) {
       prev_digit = true;
       after_prefix = false;
     } else if (c == '_') {
-      // Python: '_' only between digits or just after a base prefix, and never
+      // '_' only between digits or just after a base prefix, and never
       // doubled.
       if ((!prev_digit && !after_prefix) || i + 1 == text.size() || digit(text[i + 1]) < 0)
         return std::nullopt;
@@ -124,7 +126,9 @@ std::optional<mpz_class> parse_integer(std::string_view text, Base base) {
 ParseResult parse_args(int argc, const char *const argv[], std::ostream &out, std::ostream &err) {
   CLI::App app{"lenstra"};
   std::string number_text, base_text = "dec", seed_text;
-  unsigned curves = 100, rounds = 40;
+  unsigned curves = 100, rounds = 40, max_level = 5;
+  const unsigned default_threads = std::max(1u, std::thread::hardware_concurrency());
+  unsigned threads = default_threads;
   unsigned long b1 = 10000, b2 = 0;
   bool verbose = false, json = false;
 
@@ -135,6 +139,8 @@ ParseResult parse_args(int argc, const char *const argv[], std::ostream &out, st
   app.add_option("--rounds", rounds, "Miller-Rabin rounds for n >= 2^64");
   app.add_option("--b1", b1, "ECM smoothness bound");
   app.add_option("--b2", b2, "ECM stage 2 bound (0 disables)");
+  app.add_option("--max-level", max_level, "highest auto-scaling level (1..5)");
+  app.add_option("--threads", threads, "ECM worker threads (default: hardware concurrency)");
   app.add_option("--seed", seed_text, "seed for the random number generator");
   app.add_flag("-v,--verbose", verbose, "verbose log on stderr");
   app.add_flag("--json", json, "emit structured JSON output");
@@ -162,6 +168,14 @@ ParseResult parse_args(int argc, const char *const argv[], std::ostream &out, st
   }
   if (b1 > kMaxB1) {
     err << "--b1 must be <= " << kMaxB1 << '\n';
+    return {std::nullopt, 2};
+  }
+  if (max_level < 1 || max_level > 5) {
+    err << "--max-level must be between 1 and 5\n";
+    return {std::nullopt, 2};
+  }
+  if (threads < 1) {
+    err << "--threads must be >= 1\n";
     return {std::nullopt, 2};
   }
 
@@ -205,6 +219,10 @@ ParseResult parse_args(int argc, const char *const argv[], std::ostream &out, st
     args.options.b2 = b2;
   args.options.curves = curves;
   args.options.rounds = rounds;
+  args.options.max_level = max_level;
+  args.options.threads = threads;
+  args.options.auto_params =
+      app.get_option("--b1")->count() == 0 && app.get_option("--curves")->count() == 0;
   args.options.verbose = verbose;
   args.seed = seed;
   args.json = json;

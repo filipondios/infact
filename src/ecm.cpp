@@ -1,7 +1,14 @@
 #include "lenstra/ecm.hpp"
 
+#include <algorithm>
+#include <atomic>
 #include <cstddef>
+#include <limits>
 #include <ostream>
+#include <sstream>
+#include <stop_token>
+#include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -22,6 +29,42 @@ std::vector<unsigned long> primes_up_to(unsigned long limit) {
         composite[j] = true;
   }
   return primes;
+}
+
+/// Per-curve RNG seed: independent of the order in which threads run.
+mpz_class curve_seed(const mpz_class &base, const mpz_class &n, unsigned long b1, unsigned index) {
+  return base + n * 1000003UL + mpz_class(b1) * 1000003UL + mpz_class(index);
+}
+
+std::optional<mpz_class> try_curve(const mpz_class &n, const Options &options, const mpz_class &k,
+                                   const mpz_class &seed, unsigned index, std::string &log_line) {
+  Rng rng(seed);
+  const mpz_class hi = n > 7 ? mpz_class(n - 1) : mpz_class(6);
+  const mpz_class sigma = rng.between(6, hi);
+  const auto params = suyama(n, sigma);
+  if (params.factor)
+    return params.factor;
+  if (!params.params)
+    return std::nullopt;
+  if (options.verbose) {
+    std::ostringstream line;
+    line << "Curve " << index << ". b1=" << options.b1 << ". Using Montgomery curve sigma=" << sigma
+         << " A24=" << params.params->a24 << '\n';
+    log_line = line.str();
+  }
+  const auto ladder = montgomery_ladder(n, *params.params, k);
+  if (ladder.factor)
+    return ladder.factor;
+  mpz_class g;
+  mpz_gcd(g.get_mpz_t(), ladder.z.get_mpz_t(), n.get_mpz_t());
+  if (g > 1 && g < n)
+    return g;
+  const unsigned long b2 = options.b2.value_or(100UL * options.b1);
+  if (b2 > options.b1) {
+    if (const auto factor = ecm_stage2(n, *params.params, ladder, options.b1, b2))
+      return factor;
+  }
+  return std::nullopt;
 }
 
 } // namespace
@@ -48,35 +91,56 @@ mpz_class ecm_multiplier(unsigned long b1) {
 }
 
 std::optional<mpz_class> ecm(const mpz_class &n, const Options &options, Rng &rng,
-                             std::ostream &log) {
+                             std::ostream &log, std::optional<unsigned> *winner) {
+  if (options.curves == 0)
+    return std::nullopt;
   const mpz_class k = ecm_multiplier(options.b1);
-  const unsigned long b2 = options.b2.value_or(100UL * options.b1);
-
-  for (unsigned i = 0; i < options.curves; ++i) {
-    const mpz_class hi = n > 7 ? mpz_class(n - 1) : mpz_class(6);
-    const mpz_class sigma = rng.between(6, hi);
-    const auto params = suyama(n, sigma);
-    if (params.factor)
-      return params.factor;
-    if (!params.params)
-      continue;
-    if (options.verbose) {
-      log << "Curve " << i << ". b1=" << options.b1 << ". Using Montgomery curve sigma=" << sigma
-          << " A24=" << params.params->a24 << '\n';
-    }
-    const auto ladder = montgomery_ladder(n, *params.params, k);
-    if (ladder.factor)
-      return ladder.factor;
-    mpz_class g;
-    mpz_gcd(g.get_mpz_t(), ladder.z.get_mpz_t(), n.get_mpz_t());
-    if (g > 1 && g < n)
-      return g;
-    if (b2 > options.b1) {
-      if (const auto stage2 = ecm_stage2(n, *params.params, ladder, options.b1, b2))
-        return stage2;
-    }
+  const mpz_class base = rng.seed();
+  unsigned threads = options.threads;
+  if (threads == 0) {
+    const unsigned detected = std::thread::hardware_concurrency();
+    threads = detected == 0 ? 1 : detected;
   }
-  return std::nullopt;
+  threads = std::min(threads, options.curves);
+
+  std::atomic<unsigned> next{0};
+  constexpr unsigned kNoWinner = std::numeric_limits<unsigned>::max();
+  std::atomic<unsigned> best_index{kNoWinner};
+  std::vector<std::optional<mpz_class>> results(options.curves);
+  std::vector<std::string> log_lines(options.curves);
+  std::stop_source stop;
+
+  auto worker = [&](std::stop_token token) {
+    while (!token.stop_requested()) {
+      const unsigned i = next.fetch_add(1);
+      if (i >= options.curves || i > best_index.load())
+        break;
+      auto factor = try_curve(n, options, k, curve_seed(base, n, options.b1, i), i, log_lines[i]);
+      results[i] = factor;
+      if (factor) {
+        unsigned expected = best_index.load();
+        while (i < expected && !best_index.compare_exchange_weak(expected, i))
+          ;
+        if (i == 0)
+          stop.request_stop();
+      }
+    }
+  };
+
+  std::vector<std::jthread> pool;
+  pool.reserve(threads);
+  for (unsigned t = 0; t < threads; ++t)
+    pool.emplace_back(worker, stop.get_token());
+  for (auto &thread : pool)
+    thread.join();
+
+  if (options.verbose)
+    for (const auto &line : log_lines)
+      log << line;
+  const unsigned best = best_index.load();
+  if (winner)
+    *winner = best < options.curves ? std::optional<unsigned>(best) : std::nullopt;
+  return best < options.curves ? results[best] : std::nullopt;
 }
 
 } // namespace lenstra

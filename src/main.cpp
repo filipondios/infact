@@ -24,7 +24,8 @@ int main(int argc, char **argv) {
       return 1;
     }
     if (args.json) {
-      std::cout << lenstra::json_success(args.number, result.primes, args.options) << '\n';
+      std::cout << lenstra::json_success(args.number, result.primes, args.options, result.bounds)
+                << '\n';
     } else {
       std::cout << lenstra::format_result(args.number, result.primes, args.base) << '\n';
     }

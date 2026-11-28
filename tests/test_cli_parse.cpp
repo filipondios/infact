@@ -162,6 +162,19 @@ TEST_CASE("parse_args: opción b2", "[cli]") {
   REQUIRE(run({"-n", "15", "--b2", "50000"}).result.args->options.b2 == 50000);
 }
 
+TEST_CASE("parse_args: escalado automático y max-level", "[cli]") {
+  REQUIRE(run({"-n", "15"}).result.args->options.auto_params);
+  REQUIRE(run({"-n", "15"}).result.args->options.max_level == 5);
+  REQUIRE_FALSE(run({"-n", "15", "--b1", "500"}).result.args->options.auto_params);
+  REQUIRE_FALSE(run({"-n", "15", "-c", "7"}).result.args->options.auto_params);
+  REQUIRE(run({"-n", "15", "--max-level", "3"}).result.args->options.max_level == 3);
+  REQUIRE(run({"-n", "15", "--max-level", "0"}).result.exit_code == 2);
+  REQUIRE(run({"-n", "15", "--max-level", "6"}).result.exit_code == 2);
+  REQUIRE(run({"-n", "15"}).result.args->options.threads >= 1);
+  REQUIRE(run({"-n", "15", "--threads", "4"}).result.args->options.threads == 4);
+  REQUIRE(run({"-n", "15", "--threads", "0"}).result.exit_code == 2);
+}
+
 TEST_CASE("parse_args: límites de b1 y de longitud de entrada", "[cli]") {
   const auto big_b1 = run({"-n", "15", "--b1", "1000000001"});
   REQUIRE(big_b1.result.exit_code == 2);

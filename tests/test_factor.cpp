@@ -17,6 +17,7 @@ Options small_budget() {
   Options o;
   o.b1 = 2;
   o.curves = 1;
+  o.auto_params = false;
   return o;
 }
 
@@ -97,4 +98,41 @@ TEST_CASE("factorize keeps partial results when a branch fails", "[factor]") {
   REQUIRE(result.primes.at(mpz_class(3)) == 1);
   REQUIRE_FALSE(result.unfactored.empty());
   REQUIRE(product_of(result) == n);
+}
+
+TEST_CASE("auto-scaling finds the 17-digit factor of 2^128+1", "[factor][auto]") {
+  const mpz_class n("340282366920938463463374607431768211457");
+  Options options;
+  options.b2 = 0; // stage 1 only keeps the test short; defaults also work
+  for (long seed : {1L, 2L}) {
+    Rng rng{mpz_class(seed)};
+    std::ostringstream log;
+    const auto result = factorize(n, options, rng, log);
+    INFO("seed = " << seed);
+    REQUIRE(result.complete());
+    REQUIRE(result.primes.size() == 2);
+    REQUIRE(result.bounds.at(mpz_class("59649589127497217")).first == 11000);
+  }
+}
+
+TEST_CASE("small factors do not pay higher levels", "[factor][auto]") {
+  Options options;
+  Rng rng{mpz_class(1)};
+  std::ostringstream log;
+  const mpz_class n = mpz_class(3) * mpz_class(1000003) * mpz_class(1000033);
+  const auto result = factorize(n, options, rng, log);
+  REQUIRE(result.complete());
+  REQUIRE(result.bounds.at(mpz_class(3)).first == 2000);
+  REQUIRE(product_of(result) == n);
+}
+
+TEST_CASE("max_level bounds the auto-scaling effort", "[factor][auto]") {
+  Options options;
+  options.max_level = 1;
+  options.b2 = 0;
+  Rng rng{mpz_class(1)};
+  std::ostringstream log;
+  const auto result =
+      factorize(mpz_class("340282366920938463463374607431768211457"), options, rng, log);
+  REQUIRE_FALSE(result.complete());
 }

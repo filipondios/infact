@@ -103,7 +103,8 @@ std::string format_failure(const mpz_class &n, const Result &result, const Optio
          suggestion;
 }
 
-std::string json_success(const mpz_class &n, const Factors &factors, const Options &options) {
+std::string json_success(const mpz_class &n, const Factors &factors, const Options &options,
+                         const std::map<mpz_class, FactorBounds> &bounds) {
   std::ostringstream out;
   out << "{\"number\": " << n.get_str()
       << ", \"prime\": " << (is_prime_result(factors) ? "true" : "false") << ", \"factors\": {";
@@ -114,7 +115,19 @@ std::string json_success(const mpz_class &n, const Factors &factors, const Optio
     first = false;
     out << json_quote(p.get_str()) << ": " << e;
   }
-  out << "}, \"b1\": " << options.b1 << ", \"curves\": " << options.curves << "}";
+  out << "}, \"b1\": " << options.b1 << ", \"curves\": " << options.curves;
+  if (!bounds.empty()) {
+    out << ", \"factor_bounds\": {";
+    bool first_bound = true;
+    for (const auto &[p, pair] : bounds) {
+      if (!first_bound)
+        out << ", ";
+      first_bound = false;
+      out << json_quote(p.get_str()) << ": [" << pair.first << ", " << pair.second << "]";
+    }
+    out << "}";
+  }
+  out << "}";
   return out.str();
 }
 
