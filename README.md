@@ -1,16 +1,37 @@
 # Lenstra
 
-A dependency-free integer factorization tool in Python. Given a number `n`, it
-returns its prime factorization using [Miller–Rabin](https://en.wikipedia.org/wiki/Miller%E2%80%93Rabin_primality_test), [trial division](https://en.wikipedia.org/wiki/Trial_division), [Pollard rho](https://en.wikipedia.org/wiki/Pollard%27s_rho_algorithm) and [elliptic-curve factorization](https://en.wikipedia.org/wiki/Lenstra_elliptic-curve_factorization) (ECM).
+An integer factorization tool in C++20. Given a number `n`, it returns its
+prime factorization using [Miller–Rabin](https://en.wikipedia.org/wiki/Miller%E2%80%93Rabin_primality_test), [trial division](https://en.wikipedia.org/wiki/Trial_division), [Pollard rho](https://en.wikipedia.org/wiki/Pollard%27s_rho_algorithm) and [elliptic-curve factorization](https://en.wikipedia.org/wiki/Lenstra_elliptic-curve_factorization) (ECM).
+
+## Build
+
+Requires Linux, GCC >= 13 or Clang >= 17, CMake >= 3.23 and Conan 2. Once per
+machine, detect the profile; then install dependencies and build:
+
+```bash
+conan profile detect
+conan install . -s compiler.cppstd=20 -s build_type=Release --build=missing
+cmake --preset release
+cmake --build --preset release
+ctest --preset release
+```
+
+Conan writes a `CMakeUserPresets.json`. If CMake ever reports a `Duplicate
+preset`, delete that file and re-run `conan install`.
+
+The executable is `build/Release/lenstra`. GMP is built with assembly enabled
+for the CPU that compiles it: do not share that Conan binary cache between
+different CPU models (it can produce `illegal instruction`). On Debian/Ubuntu,
+GMP needs `m4`, which the recipe declares as a tool requirement.
+
+Other presets: replace `Release` by `Debug` in the `conan install` line and use
+`debug`, `asan` (ASan+UBSan) or `tsan` (TSan) for the configure/build/test commands.
 
 ## Usage
 
 ```bash
-python lenstra.py -n <number> [options]
+build/Release/lenstra -n <number> [options]
 ```
-
-> The Python implementation has been removed; the project is being rewritten in
-> C++20 (CMake + Conan 2). The usage below describes the original behaviour.
 
 | Option | Default | Description |
 |:--|:--|:--|
@@ -20,33 +41,33 @@ python lenstra.py -n <number> [options]
 | `--b1` | `10000` | ECM smoothness bound: `k = lcm(1..B1)` |
 | `--rounds` | `40` | Miller–Rabin rounds for `n >= 2^64` |
 | `--seed` | random | Seed for the random generator, to reproduce a run |
-| `-v`, `--verbose` | off | Print each ECM curve and the elapsed time |
+| `-v`, `--verbose` | off | Print each ECM curve |
 | `--json` | off | Emit structured JSON output |
 
 ### Examples
 
 ```console
 # testing a composite number
-$ python lenstra.py -n 561
+$ build/Release/lenstra -n 561
 561 = 3 * 11 * 17  (composite, verified with Miller-Rabin)
 ```
 
 ```console
 # testing a prime number
-$ python lenstra.py -n 104729
+$ build/Release/lenstra -n 104729
 104729 is prime (Miller-Rabin).
 ```
 
 ```console
 # using hexadecimal format to test a composite number
-$ python lenstra.py -n 0x4DEDD4133315C883 -b hex
+$ build/Release/lenstra -n 0x4DEDD4133315C883 -b hex
 0x4dedd4133315c883 = 0x3 * 0x3a86e5 * 0x719f36a66d  (composite, verified with Miller-Rabin)
 ```
 
 ```console
 # using the json option for json structured output
-$ python lenstra.py -n 1000036000099 --json
-{"number": 1000036000099, "prime": false, "factors": {"1000003": 1, "1000033": 1}, "b1": 10000, "curves": 100, "seconds": 0.0009}
+$ build/Release/lenstra -n 1000036000099 --json
+{"number": 1000036000099, "prime": false, "factors": {"1000003": 1, "1000033": 1}, "b1": 10000, "curves": 100}
 ```
 
 The base selected with `-b` also applies to the printed factors. In `--json`
@@ -58,7 +79,7 @@ output every number is decimal.
 |:--|:--|
 | 0 | Factorization completed, or the number is prime |
 | 1 | No complete factorization within `--b1`/`--curves`; the message suggests larger values |
-| 2 | Invalid input (argparse) |
+| 2 | Invalid input / CLI usage error |
 
 ## How it works
 
@@ -83,13 +104,13 @@ the factors, including their exponents, equals `n`.
 
 ## Development
 
-```bash
-uv run --with pytest pytest -q
-```
+Tests are registered with CTest; the differential harness replays
+`tests/fixtures/cli_cases.json` against the built binary:
 
-GitHub Actions runs the same command on every push and pull request
-([.github/workflows/tests.yml](.github/workflows/tests.yml)). The library is stored in [lib](lib/) and [lenstra.py](lenstra.py) is the
-CLI.
+```bash
+ctest --preset debug --output-on-failure
+python3 tools/diff_test.py 'build/Debug/lenstra'
+```
 
 ## License
 

@@ -3,44 +3,44 @@
   "cmakeMinimumRequired": { "major": 3, "minor": 23, "patch": 0 },
   "configurePresets": [
     {
-      "name": "lenstra-release",
-      "displayName": "Release (after: conan install . -s build_type=Release)",
+      "name": "release",
+      "displayName": "Release",
       "binaryDir": "${sourceDir}/build/Release",
       "toolchainFile": "${sourceDir}/build/Release/generators/conan_toolchain.cmake",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
     },
     {
-      "name": "lenstra-debug",
-      "displayName": "Debug (after: conan install . -s build_type=Debug)",
+      "name": "debug",
+      "displayName": "Debug",
       "binaryDir": "${sourceDir}/build/Debug",
       "toolchainFile": "${sourceDir}/build/Debug/generators/conan_toolchain.cmake",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
     },
     {
-      "name": "lenstra-asan",
-      "displayName": "Debug + ASan/UBSan (after: conan install . -s build_type=Debug)",
-      "inherits": "lenstra-debug",
+      "name": "asan",
+      "displayName": "Debug + ASan/UBSan",
+      "inherits": "debug",
       "binaryDir": "${sourceDir}/build/Debug-asan",
       "cacheVariables": { "LENSTRA_SANITIZE": "ON" }
     },
     {
-      "name": "lenstra-tsan",
-      "displayName": "Debug + TSan (after: conan install . -s build_type=Debug)",
-      "inherits": "lenstra-debug",
+      "name": "tsan",
+      "displayName": "Debug + TSan",
+      "inherits": "debug",
       "binaryDir": "${sourceDir}/build/Debug-tsan",
       "cacheVariables": { "LENSTRA_TSAN": "ON" }
     }
   ],
   "buildPresets": [
-    { "name": "lenstra-release", "configurePreset": "lenstra-release" },
-    { "name": "lenstra-debug", "configurePreset": "lenstra-debug" },
-    { "name": "lenstra-asan", "configurePreset": "lenstra-asan" },
-    { "name": "lenstra-tsan", "configurePreset": "lenstra-tsan" }
+    { "name": "release", "configurePreset": "release" },
+    { "name": "debug", "configurePreset": "debug" },
+    { "name": "asan", "configurePreset": "asan" },
+    { "name": "tsan", "configurePreset": "tsan" }
   ],
   "testPresets": [
-    { "name": "lenstra-release", "configurePreset": "lenstra-release", "output": { "outputOnFailure": true } },
-    { "name": "lenstra-debug", "configurePreset": "lenstra-debug", "output": { "outputOnFailure": true } },
-    { "name": "lenstra-asan", "configurePreset": "lenstra-asan", "output": { "outputOnFailure": true } },
-    { "name": "lenstra-tsan", "configurePreset": "lenstra-tsan", "output": { "outputOnFailure": true } }
+    { "name": "release", "configurePreset": "release", "output": { "outputOnFailure": true } },
+    { "name": "debug", "configurePreset": "debug", "output": { "outputOnFailure": true } },
+    { "name": "asan", "configurePreset": "asan", "output": { "outputOnFailure": true } },
+    { "name": "tsan", "configurePreset": "tsan", "output": { "outputOnFailure": true } }
   ]
 }
