@@ -267,7 +267,7 @@ std::optional<mpz_class> ecm_stage2(const mpz_class &n, const SuyamaParams &para
     if (value > kD) {
       mpz_set(s.old_x, s.cur_x);
       mpz_set(s.old_z, s.cur_z);
-      add_point(w, s.cur_x, s.cur_z, s.prev_x, s.prev_z, s.dq_x, s.dq_z);
+      add_point(w, s.cur_x, s.cur_z, s.dq_x, s.dq_z, s.prev_x, s.prev_z);
       mpz_set(s.prev_x, s.old_x);
       mpz_set(s.prev_z, s.old_z);
     }

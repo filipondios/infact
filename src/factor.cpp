@@ -80,13 +80,17 @@ Result factorize(const mpz_class &n, const Options &options, Rng &rng, std::ostr
             pending.push_back({small.cofactor, current.power});
           continue;
         }
-        if (const auto root = perfect_power_root(value); root && valid_divisor(*root, value)) {
-          mpz_class exact_root;
-          const auto exponent =
-              mpz_remove(exact_root.get_mpz_t(), value.get_mpz_t(), root->get_mpz_t());
-          pending.push_back({*root, current.power * static_cast<unsigned>(exponent)});
-          continue;
-        }
+      }
+
+      if (const auto root = perfect_power_root(value); root && valid_divisor(*root, value)) {
+        mpz_class exact_root;
+        const auto exponent =
+            mpz_remove(exact_root.get_mpz_t(), value.get_mpz_t(), root->get_mpz_t());
+        pending.push_back({*root, current.power * static_cast<unsigned>(exponent)});
+        continue;
+      }
+
+      if (prelude) {
         if (const auto rho = pollard_rho(value, rng); rho && valid_divisor(*rho, value)) {
           if (options.verbose)
             log << "Found factor " << *rho << " by Pollard rho\n";
@@ -127,7 +131,7 @@ Result factorize(const mpz_class &n, const Options &options, Rng &rng, std::ostr
   }
   result.unfactored.reserve(pending.size());
   for (const auto &work : pending)
-    result.unfactored.push_back(work.value);
+    result.unfactored.insert(result.unfactored.end(), work.power, work.value);
 
   mpz_class product = 1;
   for (const auto &[p, e] : result.primes) {
