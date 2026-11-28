@@ -1,7 +1,7 @@
-// T1.6 owns this file. Skeleton of the final flow; every library call is still a stub.
-#include <chrono>
+// T1.6 Flujo de la CLI. Los logs verbose van a stderr; stdout queda limpio.
 #include <exception>
 #include <iostream>
+#include <string>
 
 #include "lenstra/cli.hpp"
 #include "lenstra/factor.hpp"
@@ -16,8 +16,18 @@ int main(int argc, char** argv) {
 
     lenstra::Rng rng = args.seed ? lenstra::Rng(*args.seed) : lenstra::Rng();
     const auto result = lenstra::factorize(args.number, args.options, rng, std::cerr);
-    std::cout << lenstra::format_result(args.number, result.primes, args.base) << '\n';
-    return result.complete() ? 0 : 1;
+
+    if (!result.complete()) {
+      const std::string message = lenstra::format_failure(args.number, args.options, args.base);
+      std::cout << (args.json ? lenstra::json_failure(args.number, message) : message) << '\n';
+      return 1;
+    }
+    if (args.json) {
+      std::cout << lenstra::json_success(args.number, result.primes, args.options) << '\n';
+    } else {
+      std::cout << lenstra::format_result(args.number, result.primes, args.base) << '\n';
+    }
+    return 0;
   } catch (const std::exception& e) {
     std::cerr << "lenstra: internal error: " << e.what() << '\n';
     return 70;
