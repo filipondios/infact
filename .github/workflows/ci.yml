@@ -1,0 +1,27 @@
+name: ci
+
+on: [push, pull_request]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y m4
+      - run: python -m pip install conan
+      - run: conan profile detect --force
+      - run: conan install . -s compiler.cppstd=20 -s build_type=Release --build=missing
+      - run: cmake --preset release
+      - run: cmake --build --preset release -j 2
+      - run: ctest --preset release --output-on-failure
+      - run: cmake --build --preset release --target format-check
+      - run: clang-tidy -p build/Release --quiet src/*.cpp
+      - name: README examples
+        run: |
+          ./build/Release/lenstra -n 561 | grep -F '561 = 3 * 11 * 17  (composite, verified with Miller-Rabin)'
+          ./build/Release/lenstra -n 104729 | grep -F '104729 is prime (Miller-Rabin).'
+          ./build/Release/lenstra -n 0x4DEDD4133315C883 -b hex | grep -F '0x4dedd4133315c883 = 0x3 * 0x3a86e5 * 0x719f36a66d'
+          ./build/Release/lenstra -n 1000036000099 --json | grep -F '"number": 1000036000099'

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.23)
-project(lenstra VERSION 0.1.0 LANGUAGES CXX)
+project(lenstra VERSION 2.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -9,6 +9,8 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 option(LENSTRA_WERROR "Treat compiler warnings as errors" OFF)
 option(LENSTRA_SANITIZE "Build with AddressSanitizer + UndefinedBehaviorSanitizer" OFF)
 option(LENSTRA_TSAN "Build with ThreadSanitizer" OFF)
+option(LENSTRA_COVERAGE "Build with line coverage instrumentation" OFF)
+option(LENSTRA_FUZZ "Build the libFuzzer parser target (Clang only)" OFF)
 
 if(LENSTRA_SANITIZE AND LENSTRA_TSAN)
   message(FATAL_ERROR "LENSTRA_SANITIZE (ASan+UBSan) and LENSTRA_TSAN are mutually exclusive")
@@ -43,6 +45,21 @@ if(LENSTRA_TSAN)
   target_compile_options(lenstra_options INTERFACE -fsanitize=thread -fno-omit-frame-pointer)
   target_link_options(lenstra_options INTERFACE -fsanitize=thread)
 endif()
+if(LENSTRA_COVERAGE)
+  target_compile_options(lenstra_options INTERFACE --coverage -O0 -g)
+  target_link_options(lenstra_options INTERFACE --coverage)
+endif()
+
+find_program(CLANG_FORMAT clang-format)
+if(CLANG_FORMAT)
+  file(GLOB_RECURSE LENSTRA_FORMAT_SOURCES CONFIGURE_DEPENDS
+    ${CMAKE_CURRENT_SOURCE_DIR}/include/*.hpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/*.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/*.hpp)
+  add_custom_target(format-check COMMAND ${CLANG_FORMAT} --dry-run --Werror
+    ${LENSTRA_FORMAT_SOURCES})
+endif()
 
 # One source per header. Each file belongs to a single task group.
 add_library(lenstra_core STATIC
@@ -64,6 +81,19 @@ target_link_libraries(lenstra_core PUBLIC gmp::gmpxx lenstra_options PRIVATE CLI
 
 add_executable(lenstra src/main.cpp)
 target_link_libraries(lenstra PRIVATE lenstra_core)
+
+include(GNUInstallDirs)
+install(TARGETS lenstra lenstra_core
+  RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+  ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+
+if(LENSTRA_FUZZ)
+  if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    message(FATAL_ERROR "LENSTRA_FUZZ requires Clang")
+  endif()
+  add_subdirectory(fuzz)
+endif()
 
 include(CTest)
 if(BUILD_TESTING)

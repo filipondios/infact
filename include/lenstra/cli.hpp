@@ -26,7 +26,7 @@ struct ParseResult {
 /// Parse argv. Help goes to `out`, usage errors to `err`.
 ParseResult parse_args(int argc, const char *const argv[], std::ostream &out, std::ostream &err);
 
-/// Strict equivalent of Python's int(text, base): edge whitespace, sign, '_' only
+/// Strict decimal/prefixed integer parser: edge whitespace, sign, '_' only
 /// between digits or after the prefix, 0x/0b/0o prefix only if it matches the base.
 /// ASCII only. nullopt when invalid.
 std::optional<mpz_class> parse_integer(std::string_view text, Base base);

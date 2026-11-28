@@ -13,7 +13,7 @@ TEST_CASE("GMP C++ bindings work and are 6.3.x", "[smoke]") {
   REQUIRE(std::string(gmp_version).rfind("6.3", 0) == 0);
 }
 
-TEST_CASE("Options defaults match the Python CLI", "[smoke]") {
+TEST_CASE("Options match the documented defaults", "[smoke]") {
   const lenstra::Options o;
   REQUIRE(o.b1 == 10000);
   REQUIRE(o.curves == 100);

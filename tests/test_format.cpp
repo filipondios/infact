@@ -47,7 +47,7 @@ TEST_CASE("format_result: primo y compuesto", "[format]") {
           "0x10 = 0x2^4  (composite, verified with Miller-Rabin)");
 }
 
-TEST_CASE("format_failure: mensaje de Python", "[format]") {
+TEST_CASE("format_failure: mensaje de fallo", "[format]") {
   Result failed;
   failed.unfactored.push_back(mpz_class("154746895980566971744963"));
   REQUIRE(format_failure(mpz_class("154746895980566971744963"), failed, options(2, 1), Base::Dec) ==

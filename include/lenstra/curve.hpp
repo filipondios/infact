@@ -27,7 +27,7 @@ class Curve {
 public:
   Curve(mpz_class modulus, mpz_class a, mpz_class b);
 
-  /// Random non-singular curve (port of Python's Curve(modulo)).
+  /// Random non-singular curve over the modulus.
   static Curve random(const mpz_class &modulus, Rng &rng);
 
   /// Pick (x, y) and derive b so that the point lies on the curve (mutates b).
