@@ -91,7 +91,7 @@ TEST_CASE("factorize contract for invalid input", "[factor]") {
 TEST_CASE("factorize keeps partial results when a branch fails", "[factor]") {
   Rng rng(mpz_class(1));
   std::ostringstream log;
-  const mpz_class n("14855280464507034264705957891");
+  const mpz_class n("464240687941700915234889");
   const auto result = factorize(n, small_budget(), rng, log);
   REQUIRE_FALSE(result.complete());
   REQUIRE(result.primes.at(mpz_class(3)) == 1);

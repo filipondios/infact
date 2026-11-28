@@ -3,6 +3,7 @@
 
 #include <iosfwd>
 #include <map>
+#include <optional>
 #include <vector>
 
 #include "lenstra/rng.hpp"
@@ -10,9 +11,10 @@
 namespace lenstra {
 
 struct Options {
-  unsigned long b1 = 10000; // ECM smoothness bound
-  unsigned curves = 100;    // maximum number of ECM curves
-  unsigned rounds = 40;     // extra Miller-Rabin rounds for large n
+  unsigned long b1 = 10000;        // ECM smoothness bound
+  std::optional<unsigned long> b2; // stage 2 bound; empty -> 100 * b1
+  unsigned curves = 100;           // maximum number of ECM curves
+  unsigned rounds = 40;            // extra Miller-Rabin rounds for large n
   bool verbose = false;
 };
 

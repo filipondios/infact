@@ -51,6 +51,7 @@ add_library(lenstra_core STATIC
   src/trial_division.cpp   # T1.3
   src/rho.cpp              # T1.3
   src/ecm.cpp              # T1.3
+  src/montgomery.cpp       # T3.4
   src/rng.cpp              # T1.3
   src/perfect_power.cpp    # T2.4
   src/cli.cpp              # T1.4

@@ -45,19 +45,26 @@ Result factorize(const mpz_class &n, const Options &options, Rng &rng, std::ostr
       continue;
     }
 
-    std::optional<mpz_class> d = trial_division(value);
-    const char *method = "trial division";
-    if (!d) {
-      if (const auto root = perfect_power_root(value); root && valid_divisor(*root, value)) {
-        mpz_class exact_root;
-        const auto exponent =
-            mpz_remove(exact_root.get_mpz_t(), value.get_mpz_t(), root->get_mpz_t());
-        pending.push_back({*root, current.power * static_cast<unsigned>(exponent)});
-        continue;
-      }
-      d = pollard_rho(value);
-      method = "Pollard rho";
+    const auto small = trial_division(value);
+    if (!small.factors.empty()) {
+      for (const auto &[p, e] : small.factors)
+        result.primes[p] += current.power * e;
+      if (options.verbose)
+        log << "Found " << small.factors.size() << " small factor(s) by trial division\n";
+      if (small.cofactor > 1)
+        pending.push_back({small.cofactor, current.power});
+      continue;
     }
+
+    if (const auto root = perfect_power_root(value); root && valid_divisor(*root, value)) {
+      mpz_class exact_root;
+      const auto exponent =
+          mpz_remove(exact_root.get_mpz_t(), value.get_mpz_t(), root->get_mpz_t());
+      pending.push_back({*root, current.power * static_cast<unsigned>(exponent)});
+      continue;
+    }
+    std::optional<mpz_class> d = pollard_rho(value, rng);
+    const char *method = "Pollard rho";
     if (!d) {
       d = ecm(value, options, rng, log);
       method = "ECM";

@@ -1,12 +1,16 @@
 #pragma once
 #include <gmpxx.h>
 
-#include <optional>
+#include "lenstra/factor.hpp"
 
 namespace lenstra {
 
-/// Smallest divisor in 2..min(n, 1001)-1,
-/// or nullopt. Port of the original loop.
-std::optional<mpz_class> trial_division(const mpz_class &n);
+struct TrialDivisionResult {
+  Factors factors;    // small prime -> exponent
+  mpz_class cofactor; // n with all primes <= 10000 removed
+};
+
+/// Extract every prime factor <= 10000 at once; the rest stays in `cofactor`.
+TrialDivisionResult trial_division(const mpz_class &n);
 
 } // namespace lenstra

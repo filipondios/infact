@@ -310,7 +310,7 @@
   "id": "incomplete",
   "args": [
    "-n",
-   "4951760154835678088235319297",
+   "154746895980566971744963",
    "--b1",
    "2",
    "--curves",
@@ -320,7 +320,7 @@
   ],
   "exit_code": 1,
   "stdout_mode": "exact",
-  "stdout": "Could not factorize 4951760154835678088235319297 with b1=2 and 1 curves. Try larger values.\n",
+  "stdout": "Could not factorize 154746895980566971744963 with b1=2 and 1 curves. Try larger values.\n",
   "stderr": "",
   "stderr_contains": null
  },
@@ -328,7 +328,7 @@
   "id": "incomplete_json",
   "args": [
    "-n",
-   "4951760154835678088235319297",
+   "154746895980566971744963",
    "--b1",
    "2",
    "--curves",
@@ -340,9 +340,9 @@
   "exit_code": 1,
   "stdout_mode": "json",
   "stdout_json": {
-   "number": 4951760154835678088235319297,
+   "number": 154746895980566971744963,
    "factored": false,
-   "error": "Could not factorize 4951760154835678088235319297 with b1=2 and 1 curves. Try larger values."
+   "error": "Could not factorize 154746895980566971744963 with b1=2 and 1 curves. Try larger values."
   },
   "stderr": "",
   "stderr_contains": null
@@ -351,7 +351,7 @@
   "id": "incomplete_verbose",
   "args": [
    "-n",
-   "4951760154835678088235319297",
+   "154746895980566971744963",
    "--b1",
    "2",
    "--curves",

@@ -17,6 +17,16 @@ Options opts(unsigned long b1, unsigned curves, bool verbose = false) {
 }
 } // namespace
 
+TEST_CASE("ecm_multiplier equals lcm(1..b1)", "[ecm]") {
+  for (unsigned long b1 : {2UL, 10UL, 100UL, 10000UL, 100000UL}) {
+    mpz_class expected = 1;
+    for (unsigned long i = 2; i <= b1; ++i)
+      mpz_lcm_ui(expected.get_mpz_t(), expected.get_mpz_t(), i);
+    INFO("b1 = " << b1);
+    REQUIRE(ecm_multiplier(b1) == expected);
+  }
+}
+
 TEST_CASE("ecm finds a divisor of 15", "[ecm]") {
   Rng rng(mpz_class(0));
   std::ostringstream log;
@@ -48,9 +58,9 @@ TEST_CASE("ecm logs one block per curve only when verbose", "[ecm]") {
   Rng rng2(mpz_class(3));
   (void)ecm(1009, opts(10, 2, true), rng2, loud); // prime: no factor, both curves run
   const std::string text = loud.str();
-  REQUIRE(text.find("Curve 0. b1=10. Using curve y^2 = x^3 + ax + b where\na = 0x") == 0);
+  REQUIRE(text.find("Curve 0. b1=10. Using Montgomery curve sigma=") == 0);
   REQUIRE(text.find("Curve 1. b1=10.") != std::string::npos);
-  REQUIRE(text.find("initial point = (0x") != std::string::npos);
+  REQUIRE(text.find(" A24=") != std::string::npos);
 }
 
 TEST_CASE("ecm gives up on a prime and on an impossible budget", "[ecm]") {

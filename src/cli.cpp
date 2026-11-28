@@ -125,7 +125,7 @@ ParseResult parse_args(int argc, const char *const argv[], std::ostream &out, st
   CLI::App app{"lenstra"};
   std::string number_text, base_text = "dec", seed_text;
   unsigned curves = 100, rounds = 40;
-  unsigned long b1 = 10000;
+  unsigned long b1 = 10000, b2 = 0;
   bool verbose = false, json = false;
 
   app.add_option("-n,--number", number_text, "number to factorize")->required();
@@ -134,6 +134,7 @@ ParseResult parse_args(int argc, const char *const argv[], std::ostream &out, st
   app.add_option("-c,--curves", curves, "maximum number of ECM curves");
   app.add_option("--rounds", rounds, "Miller-Rabin rounds for n >= 2^64");
   app.add_option("--b1", b1, "ECM smoothness bound");
+  app.add_option("--b2", b2, "ECM stage 2 bound (0 disables)");
   app.add_option("--seed", seed_text, "seed for the random number generator");
   app.add_flag("-v,--verbose", verbose, "verbose log on stderr");
   app.add_flag("--json", json, "emit structured JSON output");
@@ -200,6 +201,8 @@ ParseResult parse_args(int argc, const char *const argv[], std::ostream &out, st
   args.number = std::move(*number);
   args.base = base;
   args.options.b1 = b1;
+  if (app.count("--b2") != 0)
+    args.options.b2 = b2;
   args.options.curves = curves;
   args.options.rounds = rounds;
   args.options.verbose = verbose;

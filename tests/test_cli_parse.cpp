@@ -156,6 +156,12 @@ TEST_CASE("parse_args: mensajes de validación", "[cli]") {
           std::string::npos);
 }
 
+TEST_CASE("parse_args: opción b2", "[cli]") {
+  REQUIRE_FALSE(run({"-n", "15"}).result.args->options.b2.has_value());
+  REQUIRE(run({"-n", "15", "--b2", "0"}).result.args->options.b2 == 0);
+  REQUIRE(run({"-n", "15", "--b2", "50000"}).result.args->options.b2 == 50000);
+}
+
 TEST_CASE("parse_args: límites de b1 y de longitud de entrada", "[cli]") {
   const auto big_b1 = run({"-n", "15", "--b1", "1000000001"});
   REQUIRE(big_b1.result.exit_code == 2);

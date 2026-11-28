@@ -96,38 +96,36 @@ TEST_CASE("CLI extremo a extremo: casos de la fixture (d)", "[integration]") {
   REQUIRE(bad.code == 2);
   REQUIRE(bad.err.find("--number must be >= 2") != std::string::npos);
 
-  const auto incomplete = run({"-n", "4951760154835678088235319297", "--b1", "2", "--curves", "1"});
+  const auto incomplete = run({"-n", "154746895980566971744963", "--b1", "2", "--curves", "1"});
   REQUIRE(incomplete.code == 1);
-  REQUIRE(incomplete.out ==
-          "Could not factorize 4951760154835678088235319297 with b1=2 and 1 curves. "
-          "Try larger values.\n");
+  REQUIRE(incomplete.out == "Could not factorize 154746895980566971744963 with b1=2 and 1 curves. "
+                            "Try larger values.\n");
 
   const auto incomplete_json =
-      run({"-n", "4951760154835678088235319297", "--b1", "2", "--curves", "1", "--json"});
+      run({"-n", "154746895980566971744963", "--b1", "2", "--curves", "1", "--json"});
   REQUIRE(incomplete_json.code == 1);
   REQUIRE(incomplete_json.out ==
-          "{\"number\": 4951760154835678088235319297, \"factored\": false, \"error\": "
-          "\"Could not factorize 4951760154835678088235319297 with b1=2 and 1 curves. "
+          "{\"number\": 154746895980566971744963, \"factored\": false, \"error\": "
+          "\"Could not factorize 154746895980566971744963 with b1=2 and 1 curves. "
           "Try larger values.\"}\n");
 }
 
 TEST_CASE("CLI extremo a extremo: resultado parcial", "[integration]") {
-  const auto text = run({"-n", "14855280464507034264705957891", "--b1", "2", "--curves", "1"});
+  const auto text = run({"-n", "464240687941700915234889", "--b1", "2", "--curves", "1"});
   REQUIRE(text.code == 1);
-  REQUIRE(text.out.find(" = 3 * [C28]  (incomplete: unfactored composite "
-                        "4951760154835678088235319297)") != std::string::npos);
+  REQUIRE(text.out.find(" = 3 * [C24]  (incomplete: unfactored composite "
+                        "154746895980566971744963)") != std::string::npos);
 
-  const auto json =
-      run({"-n", "14855280464507034264705957891", "--b1", "2", "--curves", "1", "--json"});
+  const auto json = run({"-n", "464240687941700915234889", "--b1", "2", "--curves", "1", "--json"});
   REQUIRE(json.code == 1);
   REQUIRE(json.out.find("\"factored\": false") != std::string::npos);
   REQUIRE(json.out.find("\"factors\": {\"3\": 1}") != std::string::npos);
-  REQUIRE(json.out.find("\"unfactored\": [\"4951760154835678088235319297\"]") != std::string::npos);
+  REQUIRE(json.out.find("\"unfactored\": [\"154746895980566971744963\"]") != std::string::npos);
 }
 
 TEST_CASE("CLI extremo a extremo: verbose no contamina el JSON", "[integration]") {
-  const auto json = run({"-n", "4951760154835678088235319297", "--b1", "2", "--curves", "1",
-                         "--seed", "1", "--json", "-v"});
+  const auto json = run({"-n", "154746895980566971744963", "--b1", "2", "--curves", "1", "--seed",
+                         "1", "--json", "-v"});
   REQUIRE(json.code == 1);
   REQUIRE(json.out.rfind("{\"number\":", 0) == 0);
   REQUIRE(json.out.find("\"factored\": false") != std::string::npos);
@@ -138,7 +136,7 @@ TEST_CASE("CLI extremo a extremo: verbose no contamina el JSON", "[integration]"
   const auto trial = run({"-n", "15", "-v"});
   REQUIRE(trial.code == 0);
   REQUIRE(trial.out == "15 = 3 * 5  (composite, verified with Miller-Rabin)\n");
-  REQUIRE(trial.err.find("Found factor 3 by trial division") != std::string::npos);
+  REQUIRE(trial.err.find("Found 2 small factor(s) by trial division") != std::string::npos);
 }
 
 TEST_CASE("CLI extremo a extremo: factores de la fixture (a)", "[integration][fixtures]") {

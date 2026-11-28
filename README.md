@@ -39,6 +39,7 @@ build/Release/lenstra -n <number> [options]
 | `-b`, `--base` | `dec` | Input base: `bin`, `oct`, `dec`, `hex` (prefixes `0x`, `0b`, `0o` are accepted) |
 | `-c`, `--curves` | `100` | Maximum number of ECM curves |
 | `--b1` | `10000` | ECM smoothness bound: `k = lcm(1..B1)` |
+| `--b2` | `100·B1` | ECM stage 2 bound (`0` disables stage 2) |
 | `--rounds` | `40` | Miller–Rabin rounds for `n >= 2^64` |
 | `--seed` | random | Seed for the random generator, to reproduce a run |
 | `-v`, `--verbose` | off | Print each ECM curve |
@@ -92,7 +93,7 @@ first filter, then tries three methods in this order:
    bases (40 by default), so a "prime" answer is probabilistic: the error is at
    most `4^-rounds`. A "composite" answer is always certain, because a single
    failing base proves compositeness.
-2. **Trial division**: divide by integers up to 1000.
+2. **Trial division**: divide by primes up to 10000, extracting all multiplicity.
 3. **Pollard rho**: look for factors with `f(x) = x^2 + c`, trying `c = 1..10`.
 4. **ECM (Lenstra)**: build curves `y^2 = x^3 + ax + b` modulo `n`, with a point
    that lies on the curve, and multiply it by `k = lcm(1..B1)`. When a modular

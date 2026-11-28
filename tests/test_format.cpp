@@ -49,11 +49,10 @@ TEST_CASE("format_result: primo y compuesto", "[format]") {
 
 TEST_CASE("format_failure: mensaje de Python", "[format]") {
   Result failed;
-  failed.unfactored.push_back(mpz_class("4951760154835678088235319297"));
-  REQUIRE(
-      format_failure(mpz_class("4951760154835678088235319297"), failed, options(2, 1), Base::Dec) ==
-      "Could not factorize 4951760154835678088235319297 with b1=2 and 1 curves. "
-      "Try larger values.");
+  failed.unfactored.push_back(mpz_class("154746895980566971744963"));
+  REQUIRE(format_failure(mpz_class("154746895980566971744963"), failed, options(2, 1), Base::Dec) ==
+          "Could not factorize 154746895980566971744963 with b1=2 and 1 curves. "
+          "Try larger values.");
   failed.unfactored.clear();
   failed.unfactored.push_back(mpz_class(16));
   REQUIRE(format_failure(mpz_class(16), failed, options(500, 7), Base::Hex) ==
@@ -61,11 +60,11 @@ TEST_CASE("format_failure: mensaje de Python", "[format]") {
 
   failed.primes.emplace(mpz_class(3), 1);
   failed.unfactored.clear();
-  failed.unfactored.push_back(mpz_class("4951760154835678088235319297"));
+  failed.unfactored.push_back(mpz_class("154746895980566971744963"));
   const std::string partial =
-      format_failure(mpz_class("14855280464507034264705957891"), failed, options(2, 1), Base::Dec);
-  REQUIRE(partial.find("14855280464507034264705957891 = 3 * [C28]  (incomplete: "
-                       "unfactored composite 4951760154835678088235319297)") == 0);
+      format_failure(mpz_class("464240687941700915234889"), failed, options(2, 1), Base::Dec);
+  REQUIRE(partial.find("464240687941700915234889 = 3 * [C24]  (incomplete: "
+                       "unfactored composite 154746895980566971744963)") == 0);
 }
 
 TEST_CASE("json_success: orden de campos y enteros de precisión arbitraria", "[format]") {
@@ -90,10 +89,10 @@ TEST_CASE("json_failure: escapa comillas y saltos de línea", "[format]") {
 
   failed.primes.emplace(mpz_class(3), 1);
   failed.unfactored.clear();
-  failed.unfactored.push_back(mpz_class("4951760154835678088235319297"));
+  failed.unfactored.push_back(mpz_class("154746895980566971744963"));
   const std::string partial =
-      json_failure(mpz_class("14855280464507034264705957891"), "incomplete", failed);
-  REQUIRE(partial == "{\"number\": 14855280464507034264705957891, \"factored\": false, "
+      json_failure(mpz_class("464240687941700915234889"), "incomplete", failed);
+  REQUIRE(partial == "{\"number\": 464240687941700915234889, \"factored\": false, "
                      "\"error\": \"incomplete\", \"factors\": {\"3\": 1}, "
-                     "\"unfactored\": [\"4951760154835678088235319297\"]}");
+                     "\"unfactored\": [\"154746895980566971744963\"]}");
 }
