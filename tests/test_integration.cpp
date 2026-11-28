@@ -125,6 +125,22 @@ TEST_CASE("CLI extremo a extremo: resultado parcial", "[integration]") {
   REQUIRE(json.out.find("\"unfactored\": [\"4951760154835678088235319297\"]") != std::string::npos);
 }
 
+TEST_CASE("CLI extremo a extremo: verbose no contamina el JSON", "[integration]") {
+  const auto json = run({"-n", "4951760154835678088235319297", "--b1", "2", "--curves", "1",
+                         "--seed", "1", "--json", "-v"});
+  REQUIRE(json.code == 1);
+  REQUIRE(json.out.rfind("{\"number\":", 0) == 0);
+  REQUIRE(json.out.find("\"factored\": false") != std::string::npos);
+  REQUIRE(json.out.find('\n') == json.out.size() - 1);
+  REQUIRE(json.out.find("\n{") == std::string::npos);
+  REQUIRE(json.err.find("Curve 0. b1=2.") != std::string::npos);
+
+  const auto trial = run({"-n", "15", "-v"});
+  REQUIRE(trial.code == 0);
+  REQUIRE(trial.out == "15 = 3 * 5  (composite, verified with Miller-Rabin)\n");
+  REQUIRE(trial.err.find("Found factor 3 by trial division") != std::string::npos);
+}
+
 TEST_CASE("CLI extremo a extremo: factores de la fixture (a)", "[integration][fixtures]") {
   int checked = 0;
   for (const auto &row : support::read_tsv("factorization.tsv")) {

@@ -15,14 +15,13 @@ std::optional<mpz_class> ecm(const mpz_class &n, const Options &options, Rng &rn
   for (unsigned i = 0; i < options.curves; ++i) {
     Curve curve = Curve::random(n, rng);
     const Point point = curve.generate_point(rng);
-    // A singular curve modulo a proper divisor of n is itself a factor.
-    if (const auto g = curve.singular_factor())
-      return g;
-
     if (options.verbose) {
       log << "Curve " << i << ". b1=" << options.b1 << ". Using " << curve.describe()
           << "initial point = " << to_string(point) << '\n';
     }
+    // A singular curve modulo a proper divisor of n is itself a factor.
+    if (const auto g = curve.singular_factor())
+      return g;
 
     const PointResult r = curve.mul(point, k);
     if (const auto *bad = std::get_if<NotInvertible>(&r)) {

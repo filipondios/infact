@@ -6,6 +6,9 @@
 namespace lenstra {
 namespace {
 
+constexpr unsigned long kMaxB1 = 1000000000UL;
+constexpr std::size_t kMaxDigits = 100000;
+
 constexpr bool is_ascii_space(char c) noexcept {
   return c == ' ' || c == '\t' || c == '\n' || c == '\v' || c == '\f' || c == '\r';
 }
@@ -156,6 +159,10 @@ ParseResult parse_args(int argc, const char *const argv[], std::ostream &out, st
     err << "--b1 must be >= 2\n";
     return {std::nullopt, 2};
   }
+  if (b1 > kMaxB1) {
+    err << "--b1 must be <= " << kMaxB1 << '\n';
+    return {std::nullopt, 2};
+  }
 
   Base base = Base::Dec;
   if (base_text == "bin")
@@ -181,6 +188,11 @@ ParseResult parse_args(int argc, const char *const argv[], std::ostream &out, st
   }
   if (*number < 2) {
     err << "--number must be >= 2\n";
+    return {std::nullopt, 2};
+  }
+  if (mpz_sizeinbase(number->get_mpz_t(), 10) > kMaxDigits) {
+    err << "--number has more than " << kMaxDigits << " digits: '" << number_text.substr(0, 40)
+        << "...'\n";
     return {std::nullopt, 2};
   }
 

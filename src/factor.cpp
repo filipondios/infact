@@ -1,6 +1,7 @@
 #include "lenstra/factor.hpp"
 
 #include <optional>
+#include <ostream>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -45,6 +46,7 @@ Result factorize(const mpz_class &n, const Options &options, Rng &rng, std::ostr
     }
 
     std::optional<mpz_class> d = trial_division(value);
+    const char *method = "trial division";
     if (!d) {
       if (const auto root = perfect_power_root(value); root && valid_divisor(*root, value)) {
         mpz_class exact_root;
@@ -53,15 +55,19 @@ Result factorize(const mpz_class &n, const Options &options, Rng &rng, std::ostr
         pending.push_back({*root, current.power * static_cast<unsigned>(exponent)});
         continue;
       }
-    }
-    if (!d)
       d = pollard_rho(value);
-    if (!d)
+      method = "Pollard rho";
+    }
+    if (!d) {
       d = ecm(value, options, rng, log);
+      method = "ECM";
+    }
     if (!d || !valid_divisor(*d, value)) {
       result.unfactored.push_back(value);
       continue;
     }
+    if (options.verbose)
+      log << "Found factor " << *d << " by " << method << '\n';
 
     pending.push_back({*d, current.power});
     pending.push_back({value / *d, current.power});

@@ -71,7 +71,8 @@ $ build/Release/lenstra -n 1000036000099 --json
 ```
 
 The base selected with `-b` also applies to the printed factors. In `--json`
-output every number is decimal.
+output every number is decimal. Limits: `--b1 <= 1000000000` and at most
+100000 decimal digits in the input; exceeding either is a usage error (exit 2).
 
 ### Exit codes
 

@@ -156,6 +156,25 @@ TEST_CASE("parse_args: mensajes de validación", "[cli]") {
           std::string::npos);
 }
 
+TEST_CASE("parse_args: límites de b1 y de longitud de entrada", "[cli]") {
+  const auto big_b1 = run({"-n", "15", "--b1", "1000000001"});
+  REQUIRE(big_b1.result.exit_code == 2);
+  REQUIRE_FALSE(big_b1.result.args.has_value());
+  REQUIRE(big_b1.err.find("--b1 must be <= 1000000000") != std::string::npos);
+  REQUIRE(run({"-n", "15", "--b1", "1000000000"}).result.args.has_value());
+
+  const std::string too_long(100001, '1');
+  const auto long_input = run({"-n", too_long});
+  REQUIRE(long_input.result.exit_code == 2);
+  REQUIRE_FALSE(long_input.result.args.has_value());
+  REQUIRE(long_input.err.find("--number has more than 100000 digits") != std::string::npos);
+  REQUIRE(long_input.err.find(too_long.substr(0, 40)) != std::string::npos);
+  REQUIRE(long_input.err.size() < 200); // no imprime el número completo
+
+  const std::string at_limit(100000, '1');
+  REQUIRE(run({"-n", at_limit}).result.args.has_value());
+}
+
 TEST_CASE("parse_args: ayuda sale con 0 y error de uso con 2", "[cli]") {
   const auto help = run({"-h"});
   REQUIRE(help.result.exit_code == 0);
