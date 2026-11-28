@@ -1,0 +1,171 @@
+// T1.4: tabla de casos del parser y de la CLI, tomada de test_cli.py y de la meta T1.4.
+#include <catch2/catch_test_macros.hpp>
+
+#include <gmpxx.h>
+
+#include <sstream>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "lenstra/cli.hpp"
+
+using namespace lenstra;
+
+namespace {
+
+struct Run {
+  ParseResult result;
+  std::string out;
+  std::string err;
+};
+
+Run run(const std::vector<std::string>& argv_tail) {
+  std::vector<std::string> all{"lenstra"};
+  all.insert(all.end(), argv_tail.begin(), argv_tail.end());
+  std::vector<const char*> argv;
+  for (const auto& a : all) argv.push_back(a.c_str());
+  std::ostringstream out, err;
+  ParseResult r = parse_args(static_cast<int>(argv.size()), argv.data(), out, err);
+  return {std::move(r), out.str(), err.str()};
+}
+
+}  // namespace
+
+TEST_CASE("parse_integer: reglas estrictas de int(s, base)", "[cli][parse_integer]") {
+  struct Case {
+    std::string_view text;
+    Base base;
+    std::string value;  // vacío == inválido
+  };
+  const std::vector<Case> cases = {
+      {" +1_000 ", Base::Dec, "1000"},
+      {"1_000", Base::Dec, "1000"},
+      {"-5", Base::Dec, "-5"},
+      {"+0", Base::Dec, "0"},
+      {"0", Base::Dec, "0"},
+      {"0x10", Base::Hex, "16"},
+      {"0X10", Base::Hex, "16"},
+      {"0x_10", Base::Hex, "16"},
+      {"4DEDD4133315C883", Base::Hex, "5615377489327409283"},
+      {"0b101", Base::Bin, "5"},
+      {"0o17", Base::Oct, "15"},
+      {"17", Base::Oct, "15"},
+      {"0x10", Base::Dec, ""},
+      {"0b101", Base::Dec, ""},
+      {"1__0", Base::Dec, ""},
+      {"_10", Base::Dec, ""},
+      {"10_", Base::Dec, ""},
+      {"0x", Base::Hex, ""},
+      {"15", Base::Bin, ""},
+      {"1 0", Base::Dec, ""},
+      {"", Base::Dec, ""},
+      {"-", Base::Dec, ""},
+      {"\u0663\u0663", Base::Dec, ""},  // sólo ASCII, divergencia documentada
+  };
+  for (const auto& c : cases) {
+    INFO("text='" << c.text << "'");
+    const auto got = parse_integer(c.text, c.base);
+    if (c.value.empty()) {
+      REQUIRE_FALSE(got.has_value());
+    } else {
+      REQUIRE(got.has_value());
+      REQUIRE(got->get_str() == c.value);
+    }
+  }
+}
+
+TEST_CASE("parse_integer: acepta 5000 dígitos decimales", "[cli][parse_integer]") {
+  const std::string digits(5000, '1');
+  const auto got = parse_integer(digits, Base::Dec);
+  REQUIRE(got.has_value());
+  REQUIRE(got->get_str() == digits);
+}
+
+TEST_CASE("parse_args: tabla de casos de uso", "[cli]") {
+  struct Case {
+    std::vector<std::string> args;
+    int exit_code;
+    std::string number;  // decimal, sólo cuando exit_code == 0
+    Base base = Base::Dec;
+  };
+  const std::vector<Case> cases = {
+      {{"-n", "561"}, 0, "561"},
+      {{"-n", "104729"}, 0, "104729"},
+      {{"-n", "15"}, 0, "15"},
+      {{"-n", "0x10", "-b", "hex"}, 0, "16", Base::Hex},
+      {{"-n", "0x10", "-b", "dec"}, 2, ""},
+      {{"-n", "1"}, 2, ""},
+      {{"-n", "0"}, 2, ""},
+      {{"-n", "-5"}, 2, ""},
+      {{"-n", "15", "--curves", "0"}, 2, ""},
+      {{"-n", "15", "--rounds", "0"}, 2, ""},
+      {{"-n", "15", "--b1", "1"}, 2, ""},
+      {{"-n", "15", "-b", "foo"}, 2, ""},
+      {{"-n", "xyz"}, 2, ""},
+      {{"-n", "1__0"}, 2, ""},
+      {{"-n", "15", "-b", "bin"}, 2, ""},
+      {{}, 2, ""},
+  };
+  for (const auto& c : cases) {
+    INFO("argv size=" << c.args.size());
+    const auto r = run(c.args);
+    REQUIRE(r.result.exit_code == c.exit_code);
+    if (c.exit_code == 0) {
+      REQUIRE(r.result.args.has_value());
+      REQUIRE(r.result.args->number.get_str() == c.number);
+      REQUIRE(r.result.args->base == c.base);
+    } else {
+      REQUIRE_FALSE(r.result.args.has_value());
+    }
+  }
+}
+
+TEST_CASE("parse_args: opciones y valores por defecto", "[cli]") {
+  const auto plain = run({"-n", "15"});
+  REQUIRE(plain.result.args.has_value());
+  REQUIRE(plain.result.args->options.b1 == 10000);
+  REQUIRE(plain.result.args->options.curves == 100);
+  REQUIRE(plain.result.args->options.rounds == 40);
+  REQUIRE_FALSE(plain.result.args->options.verbose);
+  REQUIRE_FALSE(plain.result.args->json);
+  REQUIRE_FALSE(plain.result.args->seed.has_value());
+
+  const auto full = run({"-n", "15", "--seed", "7", "-v", "--json", "--b1", "500",
+                         "-c", "7", "--rounds", "9"});
+  REQUIRE(full.result.args.has_value());
+  const Args& a = *full.result.args;
+  REQUIRE(a.options.b1 == 500);
+  REQUIRE(a.options.curves == 7);
+  REQUIRE(a.options.rounds == 9);
+  REQUIRE(a.options.verbose);
+  REQUIRE(a.json);
+  REQUIRE(a.seed.has_value());
+  REQUIRE(a.seed->get_str() == "7");
+}
+
+TEST_CASE("parse_args: mensajes de validación", "[cli]") {
+  REQUIRE(run({"-n", "1"}).err.find("--number must be >= 2") != std::string::npos);
+  REQUIRE(run({"-n", "15", "--curves", "0"}).err.find("--curves must be >= 1") !=
+          std::string::npos);
+  REQUIRE(run({"-n", "15", "--rounds", "0"}).err.find("--rounds must be >= 1") !=
+          std::string::npos);
+  REQUIRE(run({"-n", "15", "--b1", "1"}).err.find("--b1 must be >= 2") != std::string::npos);
+  REQUIRE(run({"-n", "xyz"}).err.find("is not a valid number in base dec") !=
+          std::string::npos);
+  REQUIRE(run({"-n", "0x10", "-b", "dec"}).err.find("is not a valid number in base dec") !=
+          std::string::npos);
+}
+
+TEST_CASE("parse_args: ayuda sale con 0 y error de uso con 2", "[cli]") {
+  const auto help = run({"-h"});
+  REQUIRE(help.result.exit_code == 0);
+  REQUIRE_FALSE(help.result.args.has_value());
+  REQUIRE_FALSE(help.out.empty());
+  REQUIRE(help.err.empty());
+
+  const auto bad = run({"-n", "15", "--unknown"});
+  REQUIRE(bad.result.exit_code == 2);
+  REQUIRE_FALSE(bad.result.args.has_value());
+}
