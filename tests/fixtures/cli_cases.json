@@ -189,8 +189,7 @@
     "17": 1
    },
    "b1": 10000,
-   "curves": 100,
-   "seconds": null
+   "curves": 100
   },
   "stderr": "",
   "stderr_contains": null
@@ -211,8 +210,7 @@
     "104729": 1
    },
    "b1": 10000,
-   "curves": 100,
-   "seconds": null
+   "curves": 100
   },
   "stderr": "",
   "stderr_contains": null
@@ -235,8 +233,7 @@
     "2": 4
    },
    "b1": 10000,
-   "curves": 100,
-   "seconds": null
+   "curves": 100
   },
   "stderr": "",
   "stderr_contains": null
@@ -262,8 +259,7 @@
     "5": 1
    },
    "b1": 500,
-   "curves": 7,
-   "seconds": null
+   "curves": 7
   },
   "stderr": "",
   "stderr_contains": null
@@ -277,7 +273,7 @@
   ],
   "exit_code": 0,
   "stdout_mode": "exact",
-  "stdout": "15 = 3 * 5  (composite, verified with Miller-Rabin)\nTime: <t> s. Methods tried: trial division, Pollard rho, ECM.\n",
+  "stdout": "15 = 3 * 5  (composite, verified with Miller-Rabin)\n",
   "stderr": "",
   "stderr_contains": null
  },
@@ -292,7 +288,7 @@
   ],
   "exit_code": 0,
   "stdout_mode": "exact",
-  "stdout": "15 = 3 * 5  (composite, verified with Miller-Rabin)\nTime: <t> s. Methods tried: trial division, Pollard rho, ECM.\n",
+  "stdout": "15 = 3 * 5  (composite, verified with Miller-Rabin)\n",
   "stderr": "",
   "stderr_contains": null
  },

@@ -20,10 +20,9 @@ std::string format_result(const mpz_class& n, const Factors& factors, Base base)
 /// "Could not factorize N with b1=... and ... curves. Try larger values."
 std::string format_failure(const mpz_class& n, const Options& options, Base base);
 
-/// One JSON document, fields in this order: number, prime, factors, b1, curves, seconds.
+/// One JSON document, fields in this order: number, prime, factors, b1, curves.
 /// `number` is an arbitrary-precision JSON integer; `factors` keys are decimal strings.
-std::string json_success(const mpz_class& n, const Factors& factors, const Options& options,
-                         double seconds);
+std::string json_success(const mpz_class& n, const Factors& factors, const Options& options);
 
 /// {"number": N, "factored": false, "error": "..."}
 std::string json_failure(const mpz_class& n, const std::string& error);
