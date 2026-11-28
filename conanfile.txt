@@ -1,0 +1,20 @@
+[requires]
+gmp/6.3.0
+cli11/2.7.2
+
+[test_requires]
+catch2/3.16.1
+
+[options]
+gmp/*:enable_cxx=True
+# MANDATORY: the ConanCenter recipe defaults to disable_assembly=True.
+# The assembly build is tied to the CPU that builds GMP: do not share the
+# binary cache (CI included) between different CPU models.
+gmp/*:disable_assembly=False
+
+[generators]
+CMakeDeps
+CMakeToolchain
+
+[layout]
+cmake_layout

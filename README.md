@@ -9,6 +9,9 @@ returns its prime factorization using [Miller–Rabin](https://en.wikipedia.org/
 python lenstra.py -n <number> [options]
 ```
 
+> The Python implementation has been removed; the project is being rewritten in
+> C++20 (CMake + Conan 2). The usage below describes the original behaviour.
+
 | Option | Default | Description |
 |:--|:--|:--|
 | `-n`, `--number` | required | Number to factorize |
