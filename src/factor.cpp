@@ -1,4 +1,3 @@
-// T1.6 Orquestador: port de factorize/_factorize con pila de trabajo en lugar de recursión.
 #include "lenstra/factor.hpp"
 
 #include <optional>
@@ -7,52 +6,78 @@
 #include <vector>
 
 #include "lenstra/ecm.hpp"
+#include "lenstra/perfect_power.hpp"
 #include "lenstra/primality.hpp"
 #include "lenstra/rho.hpp"
 #include "lenstra/trial_division.hpp"
 
 namespace lenstra {
+namespace {
 
-Result factorize(const mpz_class& n, const Options& options, Rng& rng, std::ostream& log) {
-  if (n < 1) throw std::invalid_argument("factorize: n must be >= 1");
+struct Work {
+  mpz_class value;
+  unsigned power = 1;
+};
+
+bool valid_divisor(const mpz_class &d, const mpz_class &n) { return d > 1 && d < n && n % d == 0; }
+
+} // namespace
+
+Result factorize(const mpz_class &n, const Options &options, Rng &rng, std::ostream &log) {
+  if (n < 1)
+    throw std::invalid_argument("factorize: n must be >= 1");
 
   Result result;
-  if (n == 1) return result;
+  if (n == 1)
+    return result;
 
-  std::vector<mpz_class> pending{n};
+  std::vector<Work> pending{{n, 1}};
   while (!pending.empty()) {
-    const mpz_class current = std::move(pending.back());
+    const Work current = std::move(pending.back());
     pending.pop_back();
-    if (current == 1) continue;
+    if (current.value == 1)
+      continue;
+    const mpz_class &value = current.value;
 
-    if (is_prime(current, options.rounds)) {
-      ++result.primes[current];
+    if (is_prime(value, options.rounds)) {
+      result.primes[value] += current.power;
       continue;
     }
 
-    std::optional<mpz_class> d = trial_division(current);
-    if (!d) d = pollard_rho(current);
-    if (!d) d = ecm(current, options, rng, log);
-    if (!d || *d <= 1 || *d >= current || current % *d != 0) {
-      // T1.6 no entrega resultados parciales (T2.3): el cofactor fallado marca
-      // la salida como incompleta y `main` imprime el mensaje del original.
-      Result failed;
-      failed.unfactored.push_back(current);
-      return failed;
+    std::optional<mpz_class> d = trial_division(value);
+    if (!d) {
+      if (const auto root = perfect_power_root(value); root && valid_divisor(*root, value)) {
+        mpz_class exact_root;
+        const auto exponent =
+            mpz_remove(exact_root.get_mpz_t(), value.get_mpz_t(), root->get_mpz_t());
+        pending.push_back({*root, current.power * static_cast<unsigned>(exponent)});
+        continue;
+      }
+    }
+    if (!d)
+      d = pollard_rho(value);
+    if (!d)
+      d = ecm(value, options, rng, log);
+    if (!d || !valid_divisor(*d, value)) {
+      result.unfactored.push_back(value);
+      continue;
     }
 
-    pending.push_back(*d);
-    pending.push_back(current / *d);
+    pending.push_back({*d, current.power});
+    pending.push_back({value / *d, current.power});
   }
 
   mpz_class product = 1;
-  for (const auto& [p, e] : result.primes) {
+  for (const auto &[p, e] : result.primes) {
     mpz_class pe;
     mpz_pow_ui(pe.get_mpz_t(), p.get_mpz_t(), e);
     product *= pe;
   }
-  if (product != n) throw std::logic_error("factorize: product of factors != n");
+  for (const auto &composite : result.unfactored)
+    product *= composite;
+  if (product != n)
+    throw std::logic_error("factorize: product of factors != n");
   return result;
 }
 
-}  // namespace lenstra
+} // namespace lenstra

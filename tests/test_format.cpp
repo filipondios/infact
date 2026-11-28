@@ -1,8 +1,6 @@
-// T1.4: salida textual y JSON, con el mismo formato observable que lenstra.py.
-#include <catch2/catch_test_macros.hpp>
-
 #include <gmpxx.h>
 
+#include <catch2/catch_test_macros.hpp>
 #include <initializer_list>
 #include <utility>
 
@@ -12,9 +10,10 @@ using namespace lenstra;
 
 namespace {
 
-Factors factors(std::initializer_list<std::pair<const char*, unsigned>> entries) {
+Factors factors(std::initializer_list<std::pair<const char *, unsigned>> entries) {
   Factors out;
-  for (const auto& [p, e] : entries) out.emplace(mpz_class(p), e);
+  for (const auto &[p, e] : entries)
+    out.emplace(mpz_class(p), e);
   return out;
 }
 
@@ -25,7 +24,7 @@ Options options(unsigned long b1 = 10000, unsigned curves = 100) {
   return o;
 }
 
-}  // namespace
+} // namespace
 
 TEST_CASE("format_number: prefijo y minúsculas", "[format]") {
   const mpz_class n("255");
@@ -49,11 +48,24 @@ TEST_CASE("format_result: primo y compuesto", "[format]") {
 }
 
 TEST_CASE("format_failure: mensaje de Python", "[format]") {
-  REQUIRE(format_failure(mpz_class("4951760154835678088235319297"), options(2, 1), Base::Dec) ==
-          "Could not factorize 4951760154835678088235319297 with b1=2 and 1 curves. "
-          "Try larger values.");
-  REQUIRE(format_failure(mpz_class(16), options(500, 7), Base::Hex) ==
+  Result failed;
+  failed.unfactored.push_back(mpz_class("4951760154835678088235319297"));
+  REQUIRE(
+      format_failure(mpz_class("4951760154835678088235319297"), failed, options(2, 1), Base::Dec) ==
+      "Could not factorize 4951760154835678088235319297 with b1=2 and 1 curves. "
+      "Try larger values.");
+  failed.unfactored.clear();
+  failed.unfactored.push_back(mpz_class(16));
+  REQUIRE(format_failure(mpz_class(16), failed, options(500, 7), Base::Hex) ==
           "Could not factorize 0x10 with b1=500 and 7 curves. Try larger values.");
+
+  failed.primes.emplace(mpz_class(3), 1);
+  failed.unfactored.clear();
+  failed.unfactored.push_back(mpz_class("4951760154835678088235319297"));
+  const std::string partial =
+      format_failure(mpz_class("14855280464507034264705957891"), failed, options(2, 1), Base::Dec);
+  REQUIRE(partial.find("14855280464507034264705957891 = 3 * [C28]  (incomplete: "
+                       "unfactored composite 4951760154835678088235319297)") == 0);
 }
 
 TEST_CASE("json_success: orden de campos y enteros de precisión arbitraria", "[format]") {
@@ -71,6 +83,17 @@ TEST_CASE("json_success: orden de campos y enteros de precisión arbitraria", "[
 }
 
 TEST_CASE("json_failure: escapa comillas y saltos de línea", "[format]") {
-  REQUIRE(json_failure(mpz_class(15), "bad \"input\"\n") ==
+  Result failed;
+  failed.unfactored.push_back(mpz_class(15));
+  REQUIRE(json_failure(mpz_class(15), "bad \"input\"\n", failed) ==
           "{\"number\": 15, \"factored\": false, \"error\": \"bad \\\"input\\\"\\n\"}");
+
+  failed.primes.emplace(mpz_class(3), 1);
+  failed.unfactored.clear();
+  failed.unfactored.push_back(mpz_class("4951760154835678088235319297"));
+  const std::string partial =
+      json_failure(mpz_class("14855280464507034264705957891"), "incomplete", failed);
+  REQUIRE(partial == "{\"number\": 14855280464507034264705957891, \"factored\": false, "
+                     "\"error\": \"incomplete\", \"factors\": {\"3\": 1}, "
+                     "\"unfactored\": [\"4951760154835678088235319297\"]}");
 }
