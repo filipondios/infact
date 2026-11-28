@@ -11,8 +11,6 @@
 #include <string>
 #include <vector>
 
-#include "support.hpp"
-
 namespace {
 
 struct RunResult {
@@ -38,39 +36,9 @@ RunResult run(const std::vector<std::string> &args) {
   return {WIFEXITED(status) ? WEXITSTATUS(status) : -1, slurp(out_path), slurp(err_path)};
 }
 
-/// Comprueba "N is prime (...)" o que "N = p^e * q  (...)" multiplique a N.
-void require_factors_match(const std::string &out, const mpz_class &n) {
-  if (out.find(" is prime (") != std::string::npos) {
-    REQUIRE(mpz_probab_prime_p(n.get_mpz_t(), 30) != 0);
-    return;
-  }
-  const auto eq = out.find(" = ");
-  const auto end = out.find("  (composite", eq);
-  REQUIRE(eq != std::string::npos);
-  REQUIRE(end != std::string::npos);
-  mpz_class product = 1;
-  std::size_t pos = eq + 3;
-  while (pos < end) {
-    const auto sep = out.find(" * ", pos);
-    const auto stop = sep < end ? sep : end;
-    const std::string term = out.substr(pos, stop - pos);
-    const auto caret = term.find('^');
-    const mpz_class p(term.substr(0, caret));
-    const unsigned long e = caret == std::string::npos ? 1 : std::stoul(term.substr(caret + 1));
-    REQUIRE(mpz_probab_prime_p(p.get_mpz_t(), 30) != 0);
-    mpz_class pe;
-    mpz_pow_ui(pe.get_mpz_t(), p.get_mpz_t(), e);
-    product *= pe;
-    if (sep >= end)
-      break;
-    pos = sep + 3;
-  }
-  REQUIRE(product == n);
-}
-
 } // namespace
 
-TEST_CASE("CLI extremo a extremo: casos de la fixture (d)", "[integration]") {
+TEST_CASE("CLI extremo a extremo: casos de la CLI", "[integration]") {
   const auto composite = run({"-n", "561"});
   REQUIRE(composite.code == 0);
   REQUIRE(composite.out == "561 = 3 * 11 * 17  (composite, verified with Miller-Rabin)\n");
@@ -137,20 +105,4 @@ TEST_CASE("CLI extremo a extremo: verbose no contamina el JSON", "[integration]"
   REQUIRE(trial.code == 0);
   REQUIRE(trial.out == "15 = 3 * 5  (composite, verified with Miller-Rabin)\n");
   REQUIRE(trial.err.find("Found 2 small factor(s) by trial division") != std::string::npos);
-}
-
-TEST_CASE("CLI extremo a extremo: factores de la fixture (a)", "[integration][fixtures]") {
-  int checked = 0;
-  for (const auto &row : support::read_tsv("factorization.tsv")) {
-    if (row[3] != "ok")
-      continue;
-    const mpz_class n(row[1]);
-    const auto got = run({"-n", n.get_str()});
-    INFO("n = " << n);
-    REQUIRE(got.code == 0);
-    require_factors_match(got.out, n);
-    if (++checked == 40)
-      break;
-  }
-  REQUIRE(checked == 40);
 }

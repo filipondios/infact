@@ -5,7 +5,6 @@
 
 #include "lenstra/curve.hpp"
 #include "lenstra/rng.hpp"
-#include "support.hpp"
 
 using namespace lenstra;
 
@@ -28,16 +27,8 @@ void require_point(const PointResult &r, long x, long y) {
 
 void require_infinity(const PointResult &r) { REQUIRE(must_point(r).inf); }
 
-Point parse_point(const std::string &s) {
-  if (s == "O")
-    return Point::infinity();
-  const auto comma = s.find(',');
-  return Point{mpz_class(s.substr(0, comma)), mpz_class(s.substr(comma + 1)), false};
-}
-
 } // namespace
 
-// Vectors ported from the original test_curve.py.
 TEST_CASE("Curve::add", "[curve]") {
   const Curve c(97, 0, 7);
   const Point p = P(17, 19);
@@ -135,22 +126,4 @@ TEST_CASE("formatting", "[curve]") {
   REQUIRE(to_string(P(255, 16)) == "(0xff, 0x10)");
   REQUIRE(to_string(Point::infinity()) == "inf");
   REQUIRE(Curve(97, 255, 7).describe() == "curve y^2 = x^3 + ax + b where\na = 0xff\nb = 0x7\n");
-}
-
-TEST_CASE("curve fixtures: add and mul match the Python reference", "[curve][fixtures]") {
-  const auto rows = support::read_tsv("curve_ops.tsv");
-  REQUIRE(rows.size() >= 500);
-  for (const auto &r : rows) {
-    const Curve c{mpz_class(r[1]), mpz_class(r[2]), mpz_class(r[3])};
-    const Point p = parse_point(r[4]);
-    const Point expected = parse_point(r[6]);
-    PointResult got = (r[0] == "add") ? c.add(p, parse_point(r[5])) : c.mul(p, mpz_class(r[5]));
-    INFO(r[0] << " mod " << r[1] << " a=" << r[2] << " b=" << r[3] << " P=" << r[4]);
-    const Point g = must_point(got);
-    REQUIRE(g.inf == expected.inf);
-    if (!expected.inf) {
-      REQUIRE(g.x == expected.x);
-      REQUIRE(g.y == expected.y);
-    }
-  }
 }

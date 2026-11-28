@@ -62,7 +62,7 @@ target_include_directories(lenstra_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/inclu
 target_compile_features(lenstra_core PUBLIC cxx_std_20)
 target_link_libraries(lenstra_core PUBLIC gmp::gmpxx lenstra_options PRIVATE CLI11::CLI11)
 
-add_executable(lenstra apps/main.cpp)
+add_executable(lenstra src/main.cpp)
 target_link_libraries(lenstra PRIVATE lenstra_core)
 
 include(CTest)

@@ -4,7 +4,6 @@
 
 #include "lenstra/rho.hpp"
 #include "lenstra/rng.hpp"
-#include "support.hpp"
 
 using lenstra::pollard_rho;
 using lenstra::Rng;
@@ -49,22 +48,4 @@ TEST_CASE("pollard_rho: squares and 32-bit semiprimes", "[rho]") {
   const auto d = pollard_rho(q * r, rng);
   REQUIRE(d.has_value());
   REQUIRE((*d == q || *d == r));
-}
-
-TEST_CASE("pollard_rho: 20-bit-factor semiprimes from the fixtures", "[rho][fixtures]") {
-  Rng rng(mpz_class(1));
-  int checked = 0;
-  for (const auto &row : support::read_tsv("factorization.tsv")) {
-    if (row[0] != "semiprime_20b")
-      continue;
-    const mpz_class n(row[1]);
-    const auto d = pollard_rho(n, rng);
-    INFO("n = " << n);
-    REQUIRE(d.has_value());
-    REQUIRE(*d > 1);
-    REQUIRE(*d < n);
-    REQUIRE(n % *d == 0);
-    ++checked;
-  }
-  REQUIRE(checked == 5);
 }

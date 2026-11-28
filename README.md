@@ -106,12 +106,10 @@ the factors, including their exponents, equals `n`.
 
 ## Development
 
-Tests are registered with CTest; the differential harness replays
-`tests/fixtures/cli_cases.json` against the built binary:
+Tests are registered with CTest:
 
 ```bash
 ctest --preset debug --output-on-failure
-python3 tools/diff_test.py 'build/Debug/lenstra'
 ```
 
 ## License

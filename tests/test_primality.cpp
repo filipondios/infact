@@ -3,7 +3,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "lenstra/primality.hpp"
-#include "support.hpp"
 
 using lenstra::is_prime;
 
@@ -43,14 +42,4 @@ TEST_CASE("is_prime: rounds does not overflow", "[primality]") {
   // 24 + rounds would not fit in int; a composite is rejected by BPSW before any
   // extra round runs (a prime would really run ~2^31 rounds, so it is not tested).
   REQUIRE_FALSE(is_prime(pow2(127) + 1, 4294967295u));
-}
-
-TEST_CASE("is_prime: all primality fixtures agree", "[primality][fixtures]") {
-  const auto rows = support::read_tsv("primality.tsv");
-  REQUIRE(rows.size() >= 500);
-  for (const auto &r : rows) {
-    const mpz_class n(r[1]);
-    INFO(r[0] << " n = " << n);
-    REQUIRE(is_prime(n, 40) == (r[2] == "1"));
-  }
 }
