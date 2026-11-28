@@ -1,7 +1,6 @@
-#include <catch2/catch_test_macros.hpp>
-
 #include <gmpxx.h>
 
+#include <catch2/catch_test_macros.hpp>
 #include <sstream>
 
 #include "lenstra/ecm.hpp"
@@ -16,7 +15,7 @@ Options opts(unsigned long b1, unsigned curves, bool verbose = false) {
   o.verbose = verbose;
   return o;
 }
-}  // namespace
+} // namespace
 
 TEST_CASE("ecm finds a divisor of 15", "[ecm]") {
   Rng rng(mpz_class(0));
@@ -47,7 +46,7 @@ TEST_CASE("ecm logs one block per curve only when verbose", "[ecm]") {
   REQUIRE(quiet.str().empty());
 
   Rng rng2(mpz_class(3));
-  (void)ecm(1009, opts(10, 2, true), rng2, loud);  // prime: no factor, both curves run
+  (void)ecm(1009, opts(10, 2, true), rng2, loud); // prime: no factor, both curves run
   const std::string text = loud.str();
   REQUIRE(text.find("Curve 0. b1=10. Using curve y^2 = x^3 + ax + b where\na = 0x") == 0);
   REQUIRE(text.find("Curve 1. b1=10.") != std::string::npos);

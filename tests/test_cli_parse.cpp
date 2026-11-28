@@ -1,8 +1,6 @@
-// T1.4: tabla de casos del parser y de la CLI, tomada de test_cli.py y de la meta T1.4.
-#include <catch2/catch_test_macros.hpp>
-
 #include <gmpxx.h>
 
+#include <catch2/catch_test_macros.hpp>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -21,23 +19,24 @@ struct Run {
   std::string err;
 };
 
-Run run(const std::vector<std::string>& argv_tail) {
+Run run(const std::vector<std::string> &argv_tail) {
   std::vector<std::string> all{"lenstra"};
   all.insert(all.end(), argv_tail.begin(), argv_tail.end());
-  std::vector<const char*> argv;
-  for (const auto& a : all) argv.push_back(a.c_str());
+  std::vector<const char *> argv;
+  for (const auto &a : all)
+    argv.push_back(a.c_str());
   std::ostringstream out, err;
   ParseResult r = parse_args(static_cast<int>(argv.size()), argv.data(), out, err);
   return {std::move(r), out.str(), err.str()};
 }
 
-}  // namespace
+} // namespace
 
 TEST_CASE("parse_integer: reglas estrictas de int(s, base)", "[cli][parse_integer]") {
   struct Case {
     std::string_view text;
     Base base;
-    std::string value;  // vacío == inválido
+    std::string value; // vacío == inválido
   };
   const std::vector<Case> cases = {
       {" +1_000 ", Base::Dec, "1000"},
@@ -62,9 +61,9 @@ TEST_CASE("parse_integer: reglas estrictas de int(s, base)", "[cli][parse_intege
       {"1 0", Base::Dec, ""},
       {"", Base::Dec, ""},
       {"-", Base::Dec, ""},
-      {"\u0663\u0663", Base::Dec, ""},  // sólo ASCII, divergencia documentada
+      {"\u0663\u0663", Base::Dec, ""}, // sólo ASCII, divergencia documentada
   };
-  for (const auto& c : cases) {
+  for (const auto &c : cases) {
     INFO("text='" << c.text << "'");
     const auto got = parse_integer(c.text, c.base);
     if (c.value.empty()) {
@@ -87,7 +86,7 @@ TEST_CASE("parse_args: tabla de casos de uso", "[cli]") {
   struct Case {
     std::vector<std::string> args;
     int exit_code;
-    std::string number;  // decimal, sólo cuando exit_code == 0
+    std::string number; // decimal, sólo cuando exit_code == 0
     Base base = Base::Dec;
   };
   const std::vector<Case> cases = {
@@ -108,7 +107,7 @@ TEST_CASE("parse_args: tabla de casos de uso", "[cli]") {
       {{"-n", "15", "-b", "bin"}, 2, ""},
       {{}, 2, ""},
   };
-  for (const auto& c : cases) {
+  for (const auto &c : cases) {
     INFO("argv size=" << c.args.size());
     const auto r = run(c.args);
     REQUIRE(r.result.exit_code == c.exit_code);
@@ -132,10 +131,10 @@ TEST_CASE("parse_args: opciones y valores por defecto", "[cli]") {
   REQUIRE_FALSE(plain.result.args->json);
   REQUIRE_FALSE(plain.result.args->seed.has_value());
 
-  const auto full = run({"-n", "15", "--seed", "7", "-v", "--json", "--b1", "500",
-                         "-c", "7", "--rounds", "9"});
+  const auto full =
+      run({"-n", "15", "--seed", "7", "-v", "--json", "--b1", "500", "-c", "7", "--rounds", "9"});
   REQUIRE(full.result.args.has_value());
-  const Args& a = *full.result.args;
+  const Args &a = *full.result.args;
   REQUIRE(a.options.b1 == 500);
   REQUIRE(a.options.curves == 7);
   REQUIRE(a.options.rounds == 9);
@@ -152,8 +151,7 @@ TEST_CASE("parse_args: mensajes de validación", "[cli]") {
   REQUIRE(run({"-n", "15", "--rounds", "0"}).err.find("--rounds must be >= 1") !=
           std::string::npos);
   REQUIRE(run({"-n", "15", "--b1", "1"}).err.find("--b1 must be >= 2") != std::string::npos);
-  REQUIRE(run({"-n", "xyz"}).err.find("is not a valid number in base dec") !=
-          std::string::npos);
+  REQUIRE(run({"-n", "xyz"}).err.find("is not a valid number in base dec") != std::string::npos);
   REQUIRE(run({"-n", "0x10", "-b", "dec"}).err.find("is not a valid number in base dec") !=
           std::string::npos);
 }

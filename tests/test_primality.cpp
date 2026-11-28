@@ -1,6 +1,6 @@
-#include <catch2/catch_test_macros.hpp>
-
 #include <gmpxx.h>
+
+#include <catch2/catch_test_macros.hpp>
 
 #include "lenstra/primality.hpp"
 #include "support.hpp"
@@ -9,7 +9,7 @@ using lenstra::is_prime;
 
 namespace {
 mpz_class pow2(unsigned e) { return mpz_class(1) << e; }
-}  // namespace
+} // namespace
 
 // Ported from the original test_miller_rabin.py.
 TEST_CASE("is_prime: edge cases", "[primality]") {
@@ -18,17 +18,19 @@ TEST_CASE("is_prime: edge cases", "[primality]") {
   REQUIRE_FALSE(is_prime(-7));
   REQUIRE(is_prime(2));
   REQUIRE(is_prime(3));
-  for (unsigned e : {2u, 3u, 4u, 5u, 6u}) REQUIRE_FALSE(is_prime(pow2(e)));
+  for (unsigned e : {2u, 3u, 4u, 5u, 6u})
+    REQUIRE_FALSE(is_prime(pow2(e)));
   REQUIRE_FALSE(is_prime(9));
 }
 
 TEST_CASE("is_prime: Carmichael numbers", "[primality]") {
-  for (int n : {561, 1105, 1729}) REQUIRE_FALSE(is_prime(n));
+  for (int n : {561, 1105, 1729})
+    REQUIRE_FALSE(is_prime(n));
 }
 
 TEST_CASE("is_prime: known primes and pseudoprimes", "[primality]") {
   REQUIRE(is_prime(pow2(61) - 1));
-  REQUIRE_FALSE(is_prime(mpz_class("3215031751")));  // strong pseudoprime to bases 2,3,5,7
+  REQUIRE_FALSE(is_prime(mpz_class("3215031751"))); // strong pseudoprime to bases 2,3,5,7
 }
 
 TEST_CASE("is_prime: n above 2^64", "[primality]") {
@@ -46,7 +48,7 @@ TEST_CASE("is_prime: rounds does not overflow", "[primality]") {
 TEST_CASE("is_prime: all primality fixtures agree", "[primality][fixtures]") {
   const auto rows = support::read_tsv("primality.tsv");
   REQUIRE(rows.size() >= 500);
-  for (const auto& r : rows) {
+  for (const auto &r : rows) {
     const mpz_class n(r[1]);
     INFO(r[0] << " n = " << n);
     REQUIRE(is_prime(n, 40) == (r[2] == "1"));

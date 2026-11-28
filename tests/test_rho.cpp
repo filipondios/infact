@@ -1,6 +1,6 @@
-#include <catch2/catch_test_macros.hpp>
-
 #include <gmpxx.h>
+
+#include <catch2/catch_test_macros.hpp>
 
 #include "lenstra/rho.hpp"
 #include "support.hpp"
@@ -36,8 +36,9 @@ TEST_CASE("pollard_rho: never returns a trivial divisor", "[rho]") {
 
 TEST_CASE("pollard_rho: 20-bit-factor semiprimes from the fixtures", "[rho][fixtures]") {
   int checked = 0;
-  for (const auto& r : support::read_tsv("factorization.tsv")) {
-    if (r[0] != "semiprime_20b") continue;
+  for (const auto &r : support::read_tsv("factorization.tsv")) {
+    if (r[0] != "semiprime_20b")
+      continue;
     const mpz_class n(r[1]);
     const auto d = pollard_rho(n);
     INFO("n = " << n);

@@ -1,9 +1,7 @@
 #pragma once
-// Helpers shared by the test files.
-#include <catch2/catch_test_macros.hpp>
-
 #include <gmpxx.h>
 
+#include <catch2/catch_test_macros.hpp>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -12,24 +10,26 @@
 namespace support {
 
 /// Rows of a fixture TSV (comment lines starting with '#' skipped).
-inline std::vector<std::vector<std::string>> read_tsv(const std::string& name) {
+inline std::vector<std::vector<std::string>> read_tsv(const std::string &name) {
   std::ifstream in(std::string(LENSTRA_FIXTURES_DIR) + "/" + name);
   REQUIRE(in.good());
   std::vector<std::vector<std::string>> rows;
   std::string line;
   while (std::getline(in, line)) {
-    if (line.empty() || line[0] == '#') continue;
+    if (line.empty() || line[0] == '#')
+      continue;
     std::vector<std::string> cells;
     std::stringstream ss(line);
     std::string cell;
-    while (std::getline(ss, cell, '\t')) cells.push_back(cell);
+    while (std::getline(ss, cell, '\t'))
+      cells.push_back(cell);
     rows.push_back(std::move(cells));
   }
   return rows;
 }
 
 /// "p^e,q^f" -> {(p,e),(q,f)}
-inline std::vector<std::pair<mpz_class, unsigned>> parse_factors(const std::string& text) {
+inline std::vector<std::pair<mpz_class, unsigned>> parse_factors(const std::string &text) {
   std::vector<std::pair<mpz_class, unsigned>> out;
   std::stringstream ss(text);
   std::string term;
@@ -41,4 +41,4 @@ inline std::vector<std::pair<mpz_class, unsigned>> parse_factors(const std::stri
   return out;
 }
 
-}  // namespace support
+} // namespace support

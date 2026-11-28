@@ -1,8 +1,6 @@
-// Skeleton checks (T0.1/T0.2): toolchain, GMP C++ bindings, public types, Rng.
-#include <catch2/catch_test_macros.hpp>
-
 #include <gmpxx.h>
 
+#include <catch2/catch_test_macros.hpp>
 #include <string>
 
 #include "lenstra/factor.hpp"
