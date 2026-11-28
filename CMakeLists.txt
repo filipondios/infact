@@ -44,7 +44,7 @@ if(LENSTRA_TSAN)
   target_link_options(lenstra_options INTERFACE -fsanitize=thread)
 endif()
 
-# One source per header. Each file belongs to a single task group (see TODO.md).
+# One source per header. Each file belongs to a single task group.
 add_library(lenstra_core STATIC
   src/primality.cpp        # T1.1
   src/curve.cpp            # T1.2
