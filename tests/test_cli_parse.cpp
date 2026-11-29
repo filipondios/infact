@@ -205,3 +205,33 @@ TEST_CASE("parse_args: ayuda sale con 0 y error de uso con 2", "[cli]") {
   REQUIRE(bad.result.exit_code == 2);
   REQUIRE_FALSE(bad.result.args.has_value());
 }
+
+TEST_CASE("parse_args F7: límites de curves, threads y b2", "[cli]") {
+  const auto many_curves = run({"-n", "15", "--curves", "4000000000"});
+  REQUIRE(many_curves.result.exit_code == 2);
+  REQUIRE(many_curves.err.find("--curves must be <= 1000000000") != std::string::npos);
+  REQUIRE(run({"-n", "15", "--curves", "1000000000"}).result.exit_code == 0);
+
+  const auto many_threads = run({"-n", "15", "--threads", "1000000", "-c", "1000000"});
+  REQUIRE(many_threads.result.exit_code == 2);
+  REQUIRE(many_threads.err.find("--threads must be <= 1024") != std::string::npos);
+  REQUIRE(run({"-n", "15", "--threads", "1024"}).result.exit_code == 0);
+
+  const auto huge_b2 = run({"-n", "15", "--b2", "18446744073709551615"});
+  REQUIRE(huge_b2.result.exit_code == 2);
+  REQUIRE(huge_b2.err.find("--b2 must be <= 1000000000000") != std::string::npos);
+  REQUIRE(run({"-n", "15", "--b2", "1000000000000"}).result.exit_code == 0);
+}
+
+TEST_CASE("parse_args F7: b2 no mayor que b1 desactivaría stage 2 sin avisar", "[cli]") {
+  for (const char *b2 : {"1", "500", "1000"}) {
+    INFO("b2 = " << b2);
+    const auto r = run({"-n", "15", "--b1", "1000", "--b2", b2});
+    REQUIRE(r.result.exit_code == 2);
+    REQUIRE(r.err.find("--b2 must be 0 (stage 2 off) or greater than --b1") != std::string::npos);
+  }
+  REQUIRE(run({"-n", "15", "--b1", "1000", "--b2", "1001"}).result.exit_code == 0);
+  REQUIRE(run({"-n", "15", "--b1", "1000", "--b2", "0"}).result.exit_code == 0); // stage 2 off
+  // Without an explicit --b1 the bound depends on the auto-scaling level: accepted.
+  REQUIRE(run({"-n", "15", "--b2", "500"}).result.exit_code == 0);
+}

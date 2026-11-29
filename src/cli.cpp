@@ -9,6 +9,9 @@ namespace lenstra {
 namespace {
 
 constexpr unsigned long kMaxB1 = 1000000000UL;
+constexpr unsigned long kMaxB2 = 1000000000000UL;
+constexpr unsigned kMaxCurves = 1000000000U;
+constexpr unsigned kMaxThreads = 1024;
 constexpr std::size_t kMaxDigits = 100000;
 
 constexpr bool is_ascii_space(char c) noexcept {
@@ -158,6 +161,10 @@ ParseResult parse_args(int argc, const char *const argv[], std::ostream &out, st
     err << "--curves must be >= 1\n";
     return {std::nullopt, 2};
   }
+  if (curves > kMaxCurves) {
+    err << "--curves must be <= " << kMaxCurves << '\n';
+    return {std::nullopt, 2};
+  }
   if (rounds < 1) {
     err << "--rounds must be >= 1\n";
     return {std::nullopt, 2};
@@ -170,12 +177,26 @@ ParseResult parse_args(int argc, const char *const argv[], std::ostream &out, st
     err << "--b1 must be <= " << kMaxB1 << '\n';
     return {std::nullopt, 2};
   }
+  if (b2 > kMaxB2) {
+    err << "--b2 must be <= " << kMaxB2 << '\n';
+    return {std::nullopt, 2};
+  }
+  // A stage 2 bound not above B1 leaves stage 2 empty. Checked only against an
+  // explicit --b1: with auto-scaling B1 changes per level.
+  if (app.count("--b2") != 0 && b2 != 0 && app.count("--b1") != 0 && b2 <= b1) {
+    err << "--b2 must be 0 (stage 2 off) or greater than --b1\n";
+    return {std::nullopt, 2};
+  }
   if (max_level < 1 || max_level > 5) {
     err << "--max-level must be between 1 and 5\n";
     return {std::nullopt, 2};
   }
   if (threads < 1) {
     err << "--threads must be >= 1\n";
+    return {std::nullopt, 2};
+  }
+  if (threads > kMaxThreads) {
+    err << "--threads must be <= " << kMaxThreads << '\n';
     return {std::nullopt, 2};
   }
 
