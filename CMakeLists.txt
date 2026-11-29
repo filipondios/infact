@@ -45,6 +45,11 @@ if(LENSTRA_TSAN)
   target_compile_options(lenstra_options INTERFACE -fsanitize=thread -fno-omit-frame-pointer)
   target_link_options(lenstra_options INTERFACE -fsanitize=thread)
 endif()
+if(LENSTRA_FUZZ)
+  # Instrument the library too, so libFuzzer sees its coverage (the harness links with -fsanitize=fuzzer).
+  target_compile_options(lenstra_options INTERFACE -fsanitize=fuzzer-no-link,address)
+  target_link_options(lenstra_options INTERFACE -fsanitize=fuzzer-no-link,address)
+endif()
 if(LENSTRA_COVERAGE)
   target_compile_options(lenstra_options INTERFACE --coverage -O0 -g)
   target_link_options(lenstra_options INTERFACE --coverage)
@@ -64,7 +69,6 @@ endif()
 # One source per header. Each file belongs to a single task group.
 add_library(lenstra_core STATIC
   src/primality.cpp        # T1.1
-  src/curve.cpp            # T1.2
   src/trial_division.cpp   # T1.3
   src/rho.cpp              # T1.3
   src/ecm.cpp              # T1.3
