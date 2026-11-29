@@ -10,7 +10,8 @@ namespace {
 
 std::string json_quote(const std::string &s) {
   std::string out = "\"";
-  for (unsigned char c : s) {
+  for (const char ch : s) {
+    const auto c = static_cast<unsigned char>(ch);
     switch (c) {
     case '"':
       out += "\\\"";

@@ -25,7 +25,9 @@ std::string slurp(const std::string &path) {
 }
 
 RunResult run(const std::vector<std::string> &args) {
-  const std::string dir = "/tmp/opencode/lenstra-it-" + std::to_string(getpid());
+  const std::string dir = (std::filesystem::temp_directory_path() /
+                           ("lenstra-it-" + std::to_string(getpid())))
+                              .string();
   std::filesystem::create_directories(dir);
   const std::string out_path = dir + "/out", err_path = dir + "/err";
   std::string cmd = std::string(LENSTRA_BINARY);
@@ -33,7 +35,9 @@ RunResult run(const std::vector<std::string> &args) {
     cmd += " '" + a + "'";
   cmd += " >'" + out_path + "' 2>'" + err_path + "'";
   const int status = std::system(cmd.c_str());
-  return {WIFEXITED(status) ? WEXITSTATUS(status) : -1, slurp(out_path), slurp(err_path)};
+  RunResult result{WIFEXITED(status) ? WEXITSTATUS(status) : -1, slurp(out_path), slurp(err_path)};
+  std::filesystem::remove_all(dir);
+  return result;
 }
 
 } // namespace
