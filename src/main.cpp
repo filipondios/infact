@@ -14,19 +14,24 @@ int main(int argc, char **argv) {
     const lenstra::Args &args = *parsed.args;
 
     lenstra::Rng rng = args.seed ? lenstra::Rng(*args.seed) : lenstra::Rng();
-    const auto result = lenstra::factorize(args.number, args.options, rng, std::cerr);
+    const auto result =
+        lenstra::factorize(args.number, args.options, rng, std::cerr);
 
     if (!result.complete()) {
       const std::string message =
           lenstra::format_failure(args.number, result, args.options, args.base);
-      std::cout << (args.json ? lenstra::json_failure(args.number, message, result) : message)
+      std::cout << (args.json
+                        ? lenstra::json_failure(args.number, message, result)
+                        : message)
                 << '\n';
       return 1;
     }
     if (args.json) {
-      std::cout << lenstra::json_success(args.number, result, args.options) << '\n';
+      std::cout << lenstra::json_success(args.number, result, args.options)
+                << '\n';
     } else {
-      std::cout << lenstra::format_result(args.number, result.primes, args.base) << '\n';
+      std::cout << lenstra::format_result(args.number, result.primes, args.base)
+                << '\n';
     }
     return 0;
   } catch (const std::exception &e) {

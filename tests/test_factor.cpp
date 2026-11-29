@@ -35,7 +35,8 @@ mpz_class product_of(const Result &result) {
 
 } // namespace
 
-TEST_CASE("perfect_power_root finds the exact prime exponent", "[perfect_power]") {
+TEST_CASE("perfect_power_root finds the exact prime exponent",
+          "[perfect_power]") {
   const mpz_class p("10000000000000000000000013");
   REQUIRE(perfect_power_root(p * p) == p);
   REQUIRE(perfect_power_root(mpz_class(1) << 100) == mpz_class(1) << 50);
@@ -78,8 +79,10 @@ TEST_CASE("factorize contract for invalid input", "[factor]") {
   Options options;
   Rng rng(mpz_class(1));
   std::ostringstream log;
-  REQUIRE_THROWS_AS(factorize(mpz_class(-15), options, rng, log), std::invalid_argument);
-  REQUIRE_THROWS_AS(factorize(mpz_class(0), options, rng, log), std::invalid_argument);
+  REQUIRE_THROWS_AS(factorize(mpz_class(-15), options, rng, log),
+                    std::invalid_argument);
+  REQUIRE_THROWS_AS(factorize(mpz_class(0), options, rng, log),
+                    std::invalid_argument);
 
   const auto one = factorize(mpz_class(1), options, rng, log);
   REQUIRE(one.complete());
@@ -100,7 +103,8 @@ TEST_CASE("factorize keeps partial results when a branch fails", "[factor]") {
   REQUIRE(product_of(result) == n);
 }
 
-TEST_CASE("auto-scaling finds the 17-digit factor of 2^128+1", "[factor][auto]") {
+TEST_CASE("auto-scaling finds the 17-digit factor of 2^128+1",
+          "[factor][auto]") {
   const mpz_class n("340282366920938463463374607431768211457");
   Options options;
   options.b2 = 0; // stage 1 only keeps the test short; defaults also work
@@ -132,8 +136,8 @@ TEST_CASE("max_level bounds the auto-scaling effort", "[factor][auto]") {
   options.b2 = 0;
   Rng rng{mpz_class(1)};
   std::ostringstream log;
-  const auto result =
-      factorize(mpz_class("340282366920938463463374607431768211457"), options, rng, log);
+  const auto result = factorize(
+      mpz_class("340282366920938463463374607431768211457"), options, rng, log);
   REQUIRE_FALSE(result.complete());
 }
 
@@ -156,8 +160,10 @@ TEST_CASE("perfect powers are detected in cofactors created at higher levels",
   REQUIRE(product_of(result) == n);
 }
 
-TEST_CASE("a repeated irreducible composite keeps its multiplicity", "[factor][perfect_power]") {
-  // n = c^2 with c = 154746895980566971744963, a composite that b1=2 cannot split.
+TEST_CASE("a repeated irreducible composite keeps its multiplicity",
+          "[factor][perfect_power]") {
+  // n = c^2 with c = 154746895980566971744963, a composite that b1=2 cannot
+  // split.
   const mpz_class n("23946601815620414395683098356857066389115871369");
   Rng rng{mpz_class(1)};
   std::ostringstream log;

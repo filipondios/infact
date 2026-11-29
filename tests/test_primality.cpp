@@ -29,7 +29,8 @@ TEST_CASE("is_prime: Carmichael numbers", "[primality]") {
 
 TEST_CASE("is_prime: known primes and pseudoprimes", "[primality]") {
   REQUIRE(is_prime(pow2(61) - 1));
-  REQUIRE_FALSE(is_prime(mpz_class("3215031751"))); // strong pseudoprime to bases 2,3,5,7
+  REQUIRE_FALSE(
+      is_prime(mpz_class("3215031751"))); // strong pseudoprime to bases 2,3,5,7
 }
 
 TEST_CASE("is_prime: n above 2^64", "[primality]") {
@@ -39,7 +40,8 @@ TEST_CASE("is_prime: n above 2^64", "[primality]") {
 
 TEST_CASE("is_prime: rounds does not overflow", "[primality]") {
   REQUIRE(is_prime(pow2(127) - 1, 0));
-  // 24 + rounds would not fit in int; a composite is rejected by BPSW before any
-  // extra round runs (a prime would really run ~2^31 rounds, so it is not tested).
+  // 24 + rounds would not fit in int; a composite is rejected by BPSW before
+  // any extra round runs (a prime would really run ~2^31 rounds, so it is not
+  // tested).
   REQUIRE_FALSE(is_prime(pow2(127) + 1, 4294967295u));
 }

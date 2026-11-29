@@ -64,7 +64,8 @@ TEST_CASE("Curve::add reports a non-invertible denominator", "[curve]") {
   REQUIRE(gcd(bad->denominator, mpz_class(15)) == 3);
 }
 
-TEST_CASE("equal x with different y exposes a factor instead of doubling", "[curve]") {
+TEST_CASE("equal x with different y exposes a factor instead of doubling",
+          "[curve]") {
   const Curve c(91, 0, 1);
   const auto r = c.add(P(2, 1), P(2, 27));
   const auto *bad = std::get_if<NotInvertible>(&r);
@@ -72,10 +73,12 @@ TEST_CASE("equal x with different y exposes a factor instead of doubling", "[cur
   REQUIRE(gcd(bad->denominator, mpz_class(91)) == 13); // gcd(26, 91)
 }
 
-TEST_CASE("singular discriminant reveals a factor before multiplying points", "[curve]") {
-  REQUIRE(Curve(91, 0, 7).singular_factor() == 7);               // gcd(27*7^2, 91) = 7
-  REQUIRE_FALSE(Curve(91, 0, 91).singular_factor().has_value()); // gcd == n: retry
-  REQUIRE_FALSE(Curve(97, 0, 7).singular_factor().has_value());  // gcd == 1
+TEST_CASE("singular discriminant reveals a factor before multiplying points",
+          "[curve]") {
+  REQUIRE(Curve(91, 0, 7).singular_factor() == 7); // gcd(27*7^2, 91) = 7
+  REQUIRE_FALSE(
+      Curve(91, 0, 91).singular_factor().has_value()); // gcd == n: retry
+  REQUIRE_FALSE(Curve(97, 0, 7).singular_factor().has_value()); // gcd == 1
 }
 
 TEST_CASE("generated points satisfy the curve equation", "[curve]") {
@@ -125,5 +128,6 @@ TEST_CASE("results are reduced modulo n", "[curve]") {
 TEST_CASE("formatting", "[curve]") {
   REQUIRE(to_string(P(255, 16)) == "(0xff, 0x10)");
   REQUIRE(to_string(Point::infinity()) == "inf");
-  REQUIRE(Curve(97, 255, 7).describe() == "curve y^2 = x^3 + ax + b where\na = 0xff\nb = 0x7\n");
+  REQUIRE(Curve(97, 255, 7).describe() ==
+          "curve y^2 = x^3 + ax + b where\na = 0xff\nb = 0x7\n");
 }

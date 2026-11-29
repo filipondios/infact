@@ -28,8 +28,8 @@ mpz_class inverse(const mpz_class &v, const mpz_class &p) {
   return out;
 }
 
-AffinePoint add_affine(const AffinePoint &p, const AffinePoint &q, const mpz_class &a,
-                       const mpz_class &modulus) {
+AffinePoint add_affine(const AffinePoint &p, const AffinePoint &q,
+                       const mpz_class &a, const mpz_class &modulus) {
   if (p.inf)
     return q;
   if (q.inf)
@@ -50,7 +50,8 @@ AffinePoint add_affine(const AffinePoint &p, const AffinePoint &q, const mpz_cla
   return {x, y, false};
 }
 
-AffinePoint mul_affine(AffinePoint p, mpz_class k, const mpz_class &a, const mpz_class &modulus) {
+AffinePoint mul_affine(AffinePoint p, mpz_class k, const mpz_class &a,
+                       const mpz_class &modulus) {
   AffinePoint total{0, 0, true};
   while (k > 0) {
     if (mpz_odd_p(k.get_mpz_t()))
@@ -63,8 +64,10 @@ AffinePoint mul_affine(AffinePoint p, mpz_class k, const mpz_class &a, const mpz
 
 } // namespace
 
-TEST_CASE("Montgomery XZ ladder agrees with the affine reference", "[montgomery]") {
-  const std::pair<long, long> cases[] = {{101, 6}, {103, 6}, {1009, 12}, {10007, 9}};
+TEST_CASE("Montgomery XZ ladder agrees with the affine reference",
+          "[montgomery]") {
+  const std::pair<long, long> cases[] = {
+      {101, 6}, {103, 6}, {1009, 12}, {10007, 9}};
   for (const auto &[prime, sigma] : cases) {
     const mpz_class p(prime);
     const auto made = lenstra::suyama(p, mpz_class(sigma));
@@ -74,7 +77,8 @@ TEST_CASE("Montgomery XZ ladder agrees with the affine reference", "[montgomery]
 
     const mpz_class a = reduced(4 * params.a24 - 2, p);
     const mpz_class base_x = reduced(params.x * inverse(params.z, p), p);
-    const mpz_class rhs = reduced(base_x * base_x * base_x + a * base_x * base_x + base_x, p);
+    const mpz_class rhs =
+        reduced(base_x * base_x * base_x + a * base_x * base_x + base_x, p);
     mpz_class base_y;
     for (long y = 0; y < prime; ++y) {
       mpz_class candidate(y);
@@ -89,15 +93,18 @@ TEST_CASE("Montgomery XZ ladder agrees with the affine reference", "[montgomery]
       const auto ladder = lenstra::montgomery_ladder(p, params, mpz_class(k));
       REQUIRE_FALSE(ladder.factor.has_value());
       const mpz_class got = reduced(ladder.x * inverse(ladder.z, p), p);
-      const auto expected = mul_affine({base_x, base_y, false}, mpz_class(k), a, p);
+      const auto expected =
+          mul_affine({base_x, base_y, false}, mpz_class(k), a, p);
       INFO("p = " << p << ", k = " << k);
       REQUIRE(got == expected.x);
     }
   }
 }
 
-TEST_CASE("gcd == n recovery returns a factor on a fixed seed", "[montgomery][ecm]") {
-  // 1001 = 7 * 11 * 13, seed 1: without replaying the block the gcd is all of n.
+TEST_CASE("gcd == n recovery returns a factor on a fixed seed",
+          "[montgomery][ecm]") {
+  // 1001 = 7 * 11 * 13, seed 1: without replaying the block the gcd is all of
+  // n.
   lenstra::Options options;
   options.b1 = 10;
   options.curves = 1;
@@ -129,7 +136,8 @@ TEST_CASE("stage 2 finds a factor that stage 1 misses", "[montgomery][ecm]") {
   REQUIRE(*d == 1009);
 }
 
-TEST_CASE("Suyama reports a factor when the denominator is not invertible", "[montgomery]") {
+TEST_CASE("Suyama reports a factor when the denominator is not invertible",
+          "[montgomery]") {
   // n = 7 * 13; sigma = 13 gives v = 52 and gcd(52, 91) = 13.
   const mpz_class n(91);
   const auto made = lenstra::suyama(n, mpz_class(13));
@@ -137,14 +145,16 @@ TEST_CASE("Suyama reports a factor when the denominator is not invertible", "[mo
   REQUIRE(*made.factor == 13);
 }
 
-TEST_CASE("stage 2 finds the factor on a large share of the curves stage 1 misses",
-          "[montgomery][ecm][stage2]") {
+TEST_CASE(
+    "stage 2 finds the factor on a large share of the curves stage 1 misses",
+    "[montgomery][ecm][stage2]") {
   // p ~ 10^12, q ~ 10^42, B1 = 2000. A stage 2 that walks wrong points finds
   // nothing (0 of 600); a correct one finds well over 90.
   mpz_class p, q;
   mpz_nextprime(p.get_mpz_t(), mpz_class("1000000000000").get_mpz_t());
-  mpz_nextprime(q.get_mpz_t(),
-                mpz_class("1000000000000000000000000000000000000000000").get_mpz_t());
+  mpz_nextprime(
+      q.get_mpz_t(),
+      mpz_class("1000000000000000000000000000000000000000000").get_mpz_t());
   const mpz_class n = p * q;
   constexpr unsigned long b1 = 2000, b2 = 100 * b1;
   const mpz_class k = lenstra::ecm_multiplier(b1);
@@ -172,10 +182,12 @@ TEST_CASE("stage 2 finds the factor on a large share of the curves stage 1 misse
 
 namespace {
 
-// Independent oracle: does some prime l in (b1, b2] satisfy l * Q = O modulo the prime p?
-bool order_hits_a_prime_in_window(const mpz_class &p, const lenstra::SuyamaParams &params,
-                                  const lenstra::LadderResult &stage1, unsigned long b1,
-                                  unsigned long b2) {
+// Independent oracle: does some prime l in (b1, b2] satisfy l * Q = O modulo
+// the prime p?
+bool order_hits_a_prime_in_window(const mpz_class &p,
+                                  const lenstra::SuyamaParams &params,
+                                  const lenstra::LadderResult &stage1,
+                                  unsigned long b1, unsigned long b2) {
   const mpz_class qx = reduced(stage1.x, p), qz = reduced(stage1.z, p);
   if (qz == 0)
     return false; // stage 1 already caught it
@@ -193,20 +205,24 @@ bool order_hits_a_prime_in_window(const mpz_class &p, const lenstra::SuyamaParam
 
 } // namespace
 
-TEST_CASE("stage 2 covers every prime between b1 and b2 including the stretch just above b1",
+TEST_CASE("stage 2 covers every prime between b1 and b2 including the stretch "
+          "just above b1",
           "[montgomery][stage2]") {
   struct Case {
     unsigned long p_start, b1, b2;
     int curves;
   };
   mpz_class q;
-  mpz_nextprime(q.get_mpz_t(), mpz_class("1000000000000000000000000000000").get_mpz_t());
+  mpz_nextprime(q.get_mpz_t(),
+                mpz_class("1000000000000000000000000000000").get_mpz_t());
 
   int oracle_hits = 0;
-  // b2 = 10 * b1 on purpose: a prime l > b1 then has no multiple t*l <= b2 with t coprime
-  // to 210 other than l itself, so only a window that really contains l can find it.
-  // With p ~ 5000 and b1 = 120 many orders end in a prime inside the first window (120, 315).
-  for (const Case c : {Case{5000, 120, 1200, 600}, Case{1000000, 2000, 20000, 300}}) {
+  // b2 = 10 * b1 on purpose: a prime l > b1 then has no multiple t*l <= b2 with
+  // t coprime to 210 other than l itself, so only a window that really contains
+  // l can find it. With p ~ 5000 and b1 = 120 many orders end in a prime inside
+  // the first window (120, 315).
+  for (const Case c :
+       {Case{5000, 120, 1200, 600}, Case{1000000, 2000, 20000, 300}}) {
     mpz_class p;
     mpz_nextprime(p.get_mpz_t(), mpz_class(c.p_start).get_mpz_t());
     const mpz_class n = p * q;
@@ -218,11 +234,13 @@ TEST_CASE("stage 2 covers every prime between b1 and b2 including the stretch ju
       const auto stage1 = lenstra::montgomery_ladder(n, *made.params, k);
       if (stage1.factor)
         continue;
-      // The oracle works modulo p alone; stage 1 on n reduces to the same point mod p.
+      // The oracle works modulo p alone; stage 1 on n reduces to the same point
+      // mod p.
       if (!order_hits_a_prime_in_window(p, *made.params, stage1, c.b1, c.b2))
         continue;
       ++oracle_hits;
-      const auto factor = lenstra::ecm_stage2(n, *made.params, stage1, c.b1, c.b2);
+      const auto factor =
+          lenstra::ecm_stage2(n, *made.params, stage1, c.b1, c.b2);
       INFO("p = " << p << ", b1 = " << c.b1 << ", sigma = " << sigma);
       REQUIRE(factor.has_value());
       REQUIRE(*factor == p);

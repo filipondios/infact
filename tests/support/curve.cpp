@@ -13,8 +13,8 @@ struct Scratch {
 
 // r = p + q. On a non-invertible denominator returns false and sets `bad`.
 // r may alias p or q.
-bool add_into(Point &r, const Point &p, const Point &q, const mpz_class &n, const mpz_class &a,
-              Scratch &s, mpz_class &bad) {
+bool add_into(Point &r, const Point &p, const Point &q, const mpz_class &n,
+              const mpz_class &a, Scratch &s, mpz_class &bad) {
   if (p.inf) {
     if (&r != &q)
       r = q;
@@ -88,8 +88,9 @@ Curve::Curve(mpz_class modulus, mpz_class a, mpz_class b)
 Curve Curve::random(const mpz_class &modulus, Rng &rng) {
   // Precondition: modulus >= 2. Same draw as the original (a in [1, n-1],
   // b in [0, isqrt(n-1)]) but with an exact integer square root instead of the
-  // original's float sqrt, which overflowed for n > ~1e308. generate_point later
-  // overwrites b; the initial b only takes part in the non-singularity check.
+  // original's float sqrt, which overflowed for n > ~1e308. generate_point
+  // later overwrites b; the initial b only takes part in the non-singularity
+  // check.
   const mpz_class b_max = sqrt(modulus - 1);
   while (true) {
     Curve c(modulus, rng.between(1, modulus - 1), rng.between(0, b_max));
@@ -137,7 +138,8 @@ PointResult Curve::mul(const Point &p, const mpz_class &k) const {
       if (!add_into(total, total, base, n_, a_, s, bad))
         return NotInvertible{std::move(bad)};
     }
-    // As in the original, the last doubling is also performed (it may expose a factor).
+    // As in the original, the last doubling is also performed (it may expose a
+    // factor).
     if (!add_into(base, base, base, n_, a_, s, bad))
       return NotInvertible{std::move(bad)};
   }
@@ -169,7 +171,8 @@ std::optional<mpz_class> Curve::singular_factor() const {
 }
 
 std::string Curve::describe() const {
-  return "curve y^2 = x^3 + ax + b where\na = " + hex(a_) + "\nb = " + hex(b_) + "\n";
+  return "curve y^2 = x^3 + ax + b where\na = " + hex(a_) + "\nb = " + hex(b_) +
+         "\n";
 }
 
 std::string to_string(const Point &p) {

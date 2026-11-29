@@ -4,10 +4,11 @@
 #include <sstream>
 #include <string>
 
-extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t *data, std::size_t size) {
+extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t *data,
+                                      std::size_t size) {
   const std::string text(reinterpret_cast<const char *>(data), size);
-  for (lenstra::Base base :
-       {lenstra::Base::Bin, lenstra::Base::Oct, lenstra::Base::Dec, lenstra::Base::Hex})
+  for (lenstra::Base base : {lenstra::Base::Bin, lenstra::Base::Oct,
+                             lenstra::Base::Dec, lenstra::Base::Hex})
     (void)lenstra::parse_integer(text, base);
 
   if (!text.empty() && text.find('\0') == std::string::npos) {

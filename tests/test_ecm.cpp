@@ -52,7 +52,8 @@ TEST_CASE("ecm is reproducible for a fixed seed", "[ecm]") {
   REQUIRE(*d1 < n);
 }
 
-TEST_CASE("ecm keeps the same winner with 1, 2 and 4 threads", "[ecm][threads]") {
+TEST_CASE("ecm keeps the same winner with 1, 2 and 4 threads",
+          "[ecm][threads]") {
   const mpz_class n = mpz_class(1000003) * 1000033;
   Options options;
   options.b1 = 1000;
@@ -85,8 +86,10 @@ TEST_CASE("ecm logs one block per curve only when verbose", "[ecm]") {
 
   Rng rng2(mpz_class(3));
   auto loud_options = opts(10, 2, true);
-  loud_options.threads = 1; // lines come out as curves end: one thread keeps the order fixed
-  (void)ecm(1009, loud_options, rng2, loud); // prime: no factor, both curves run
+  loud_options.threads =
+      1; // lines come out as curves end: one thread keeps the order fixed
+  (void)ecm(1009, loud_options, rng2,
+            loud); // prime: no factor, both curves run
   const std::string text = loud.str();
   REQUIRE(text.find("Curve 0. b1=10. Using Montgomery curve sigma=") == 0);
   REQUIRE(text.find("Curve 1. b1=10.") != std::string::npos);
@@ -98,10 +101,13 @@ TEST_CASE("ecm gives up on a prime and on an impossible budget", "[ecm]") {
   std::ostringstream log;
   REQUIRE_FALSE(ecm(1000003, opts(100, 5), rng, log).has_value());
   // 92-bit composite with b1=2, one curve: the original also fails here.
-  REQUIRE_FALSE(ecm(mpz_class("4951760154835678088235319297"), opts(2, 1), rng, log).has_value());
+  REQUIRE_FALSE(
+      ecm(mpz_class("4951760154835678088235319297"), opts(2, 1), rng, log)
+          .has_value());
 }
 
-TEST_CASE("stage 1 plan splits lcm(1..b1) into blocks of prime powers", "[ecm][stage1]") {
+TEST_CASE("stage 1 plan splits lcm(1..b1) into blocks of prime powers",
+          "[ecm][stage1]") {
   for (unsigned long b1 : {2UL, 30UL, 2000UL, 100000UL}) {
     const auto plan = make_stage1_plan(b1);
     REQUIRE(plan.block_end.size() == plan.block_multiplier.size());
@@ -109,7 +115,8 @@ TEST_CASE("stage 1 plan splits lcm(1..b1) into blocks of prime powers", "[ecm][s
 
     mpz_class product = 1;
     std::size_t first = 0;
-    for (std::size_t b = 0; b < plan.block_end.size(); first = plan.block_end[b++]) {
+    for (std::size_t b = 0; b < plan.block_end.size();
+         first = plan.block_end[b++]) {
       mpz_class block = 1;
       for (std::size_t i = first; i < plan.block_end[b]; ++i)
         block *= plan.powers[i];
@@ -122,8 +129,9 @@ TEST_CASE("stage 1 plan splits lcm(1..b1) into blocks of prime powers", "[ecm][s
   REQUIRE(make_stage1_plan(1).powers.empty());
 }
 
-TEST_CASE("stage 1 recovers most curves where every factor ends in the same block",
-          "[ecm][stage1]") {
+TEST_CASE(
+    "stage 1 recovers most curves where every factor ends in the same block",
+    "[ecm][stage1]") {
   // p ~ 10^5, q ~ 1.05 * 10^5, B1 = 10^4: the group orders are B1-smooth for
   // many sigmas, so plain gcd(z, n) is n. With the block replay almost all of
   // those curves still separate p from q (the old bit-prefix checkpoints lost
@@ -158,7 +166,8 @@ TEST_CASE("stage 1 recovers most curves where every factor ends in the same bloc
   REQUIRE(found > 1900);
 }
 
-TEST_CASE("stage 2 separates the primes term by term when the product is n", "[ecm][stage2]") {
+TEST_CASE("stage 2 separates the primes term by term when the product is n",
+          "[ecm][stage2]") {
   // Small primes and tiny bounds make several baby-step terms vanish mod both
   // primes at once. Looking only at the product gives up on those curves.
   const mpz_class n = mpz_class(10007) * 10009;
@@ -184,7 +193,8 @@ TEST_CASE("stage 2 separates the primes term by term when the product is n", "[e
   REQUIRE(by_stage2 >= 1420); // 1434 with the term replay, 1408 without it
 }
 
-TEST_CASE("F7: ecm no reserva memoria proporcional a curves ni a threads", "[ecm][limits]") {
+TEST_CASE("F7: ecm no reserva memoria proporcional a curves ni a threads",
+          "[ecm][limits]") {
   const mpz_class n = mpz_class(1000003) * 1000033;
   Options options;
   options.b1 = 1000;
@@ -219,10 +229,13 @@ protected:
 
 } // namespace
 
-TEST_CASE("P3: the verbose log appears while the curves run, not at the end", "[ecm][log]") {
-  // A 30-digit prime: no curve can win, so all 8 run one after another on one thread.
+TEST_CASE("P3: the verbose log appears while the curves run, not at the end",
+          "[ecm][log]") {
+  // A 30-digit prime: no curve can win, so all 8 run one after another on one
+  // thread.
   mpz_class prime;
-  mpz_nextprime(prime.get_mpz_t(), mpz_class("1000000000000000000000000000000").get_mpz_t());
+  mpz_nextprime(prime.get_mpz_t(),
+                mpz_class("1000000000000000000000000000000").get_mpz_t());
   Options options;
   options.b1 = 20000;
   options.curves = 8;
@@ -239,11 +252,13 @@ TEST_CASE("P3: the verbose log appears while the curves run, not at the end", "[
   REQUIRE(buffer.writes.size() == 8);
   const auto total = end - start;
   const auto spread = buffer.writes.back() - buffer.writes.front();
-  // Printing everything at the end would put all writes within microseconds of each other.
+  // Printing everything at the end would put all writes within microseconds of
+  // each other.
   REQUIRE(spread > total / 2);
 }
 
-TEST_CASE("P3: the verbose log names the winning curve and its sigma", "[ecm][log]") {
+TEST_CASE("P3: the verbose log names the winning curve and its sigma",
+          "[ecm][log]") {
   const mpz_class n = mpz_class(1000003) * 1000033;
   Options options;
   options.b1 = 1000;
@@ -258,35 +273,42 @@ TEST_CASE("P3: the verbose log names the winning curve and its sigma", "[ecm][lo
   REQUIRE(winner.has_value());
 
   const std::string text = log.str();
-  const std::string curve =
-      "Curve " + std::to_string(*winner) + ". b1=1000. Using Montgomery curve sigma=";
+  const std::string curve = "Curve " + std::to_string(*winner) +
+                            ". b1=1000. Using Montgomery curve sigma=";
   const auto line = text.find(curve);
   REQUIRE(line != std::string::npos);
   const auto sigma_begin = line + curve.size();
-  const std::string sigma = text.substr(sigma_begin, text.find(' ', sigma_begin) - sigma_begin);
-  REQUIRE(text.find("Curve " + std::to_string(*winner) + " found the factor. sigma=" + sigma +
-                    "\n") != std::string::npos);
+  const std::string sigma =
+      text.substr(sigma_begin, text.find(' ', sigma_begin) - sigma_begin);
+  REQUIRE(text.find("Curve " + std::to_string(*winner) +
+                    " found the factor. sigma=" + sigma + "\n") !=
+          std::string::npos);
 }
 
-TEST_CASE("P3: stage 1 and stage 2 poll the cancellation flag between blocks", "[ecm][cancel]") {
+TEST_CASE("P3: stage 1 and stage 2 poll the cancellation flag between blocks",
+          "[ecm][cancel]") {
   mpz_class p, q;
   mpz_nextprime(p.get_mpz_t(), mpz_class("1000000000000").get_mpz_t());
-  mpz_nextprime(q.get_mpz_t(),
-                mpz_class("1000000000000000000000000000000000000000000").get_mpz_t());
+  mpz_nextprime(
+      q.get_mpz_t(),
+      mpz_class("1000000000000000000000000000000000000000000").get_mpz_t());
   const mpz_class n = p * q;
   const auto made = suyama(n, mpz_class(1000));
   REQUIRE(made.params.has_value());
   const auto plan = make_stage1_plan(20000);
   REQUIRE(plan.block_end.size() > 5);
 
-  // Cancelled from the start: nothing is walked and the point is marked useless.
+  // Cancelled from the start: nothing is walked and the point is marked
+  // useless.
   const auto none = ecm_stage1(n, *made.params, plan, [] { return true; });
   REQUIRE_FALSE(none.factor.has_value());
   REQUIRE(none.z == 0);
 
-  // Cancelled on the 4th poll: exactly 4 polls, i.e. it stopped within the 4th block.
+  // Cancelled on the 4th poll: exactly 4 polls, i.e. it stopped within the 4th
+  // block.
   int polls = 0;
-  const auto some = ecm_stage1(n, *made.params, plan, [&] { return ++polls == 4; });
+  const auto some =
+      ecm_stage1(n, *made.params, plan, [&] { return ++polls == 4; });
   REQUIRE(polls == 4);
   REQUIRE(some.z == 0);
 
@@ -308,9 +330,11 @@ TEST_CASE("P3: stage 1 and stage 2 poll the cancellation flag between blocks", "
   REQUIRE(polls == 3);
 }
 
-TEST_CASE("P3: cancelling higher curves does not change the winner for any thread count",
+TEST_CASE("P3: cancelling higher curves does not change the winner for any "
+          "thread count",
           "[ecm][threads]") {
-  // Several curves succeed for these numbers, so the cancellation of higher indices is exercised.
+  // Several curves succeed for these numbers, so the cancellation of higher
+  // indices is exercised.
   const mpz_class n = mpz_class(1000003) * 1000033 * 1000037;
   for (long seed = 1; seed <= 12; ++seed) {
     Options options;

@@ -41,14 +41,16 @@ public:
   bool contains(const Point &p) const; // satisfies the curve equation
   bool non_singular() const;           // 4a^3 + 27b^2 != 0 (mod n)
 
-  /// Non-trivial gcd(4a^3 + 27b^2, n): a factor revealed before any point is multiplied.
+  /// Non-trivial gcd(4a^3 + 27b^2, n): a factor revealed before any point is
+  /// multiplied.
   std::optional<mpz_class> singular_factor() const;
 
   const mpz_class &modulus() const noexcept { return n_; }
   const mpz_class &a() const noexcept { return a_; }
   const mpz_class &b() const noexcept { return b_; }
 
-  /// Verbose-log description: "curve y^2 = x^3 + ax + b where\na = 0x..\nb = 0x..\n".
+  /// Verbose-log description: "curve y^2 = x^3 + ax + b where\na = 0x..\nb =
+  /// 0x..\n".
   std::string describe() const;
 
 private:
