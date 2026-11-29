@@ -1,13 +1,11 @@
 #pragma once
-#include <gmpxx.h>
 
+#include "lenstra/rng.hpp"
+#include <gmpxx.h>
 #include <iosfwd>
 #include <map>
 #include <optional>
-#include <utility>
 #include <vector>
-
-#include "lenstra/rng.hpp"
 
 namespace lenstra {
 
@@ -22,15 +20,16 @@ struct Options {
   unsigned threads = 0;    // 0 -> hardware_concurrency (at least 1)
 };
 
-using Factors = std::map<mpz_class, unsigned>; // prime -> exponent, ordered by prime
+using Factors =
+    std::map<mpz_class, unsigned>; // prime -> exponent, ordered by prime
 
 /// How a prime came out of the factorization.
 enum class Method {
   Primality,     // the input (or a cofactor handed to us) was already prime
-  TrialDivision, // small prime, or the cofactor left after removing small primes
+  TrialDivision, // small prime, or the cofactor left after removing small ones
   PerfectPower,  // root of a perfect power
   Rho,           // Pollard rho split
-  Ecm            // ECM split; b1, b2 and curves are the parameters actually used
+  Ecm // ECM split; b1, b2 and curves are the parameters actually used
 };
 
 struct FactorOrigin {
@@ -49,13 +48,17 @@ struct EcmParams {
 
 struct Result {
   Factors primes;
-  std::vector<mpz_class> unfactored;         // composite cofactors no method could split
-  std::map<mpz_class, FactorOrigin> origins; // how each prime was found (first discovery)
-  std::optional<EcmParams> last_ecm;         // last ECM run attempted; empty if none ran
+  std::vector<mpz_class>
+      unfactored; // composite cofactors no method could split
+  std::map<mpz_class, FactorOrigin>
+      origins; // how each prime was found (first discovery)
+  std::optional<EcmParams>
+      last_ecm; // last ECM run attempted; empty if none ran
   bool complete() const { return unfactored.empty(); }
 };
 
 /// Factorize n. Partial results are allowed (see Result::unfactored).
-Result factorize(const mpz_class &n, const Options &options, Rng &rng, std::ostream &log);
+Result factorize(const mpz_class &n, const Options &options, Rng &rng,
+                 std::ostream &log);
 
 } // namespace lenstra

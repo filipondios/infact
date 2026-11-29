@@ -15,7 +15,8 @@ constexpr unsigned kMaxThreads = 1024;
 constexpr std::size_t kMaxDigits = 100000;
 
 constexpr bool is_ascii_space(char c) noexcept {
-  return c == ' ' || c == '\t' || c == '\n' || c == '\v' || c == '\f' || c == '\r';
+  return c == ' ' || c == '\t' || c == '\n' || c == '\v' || c == '\f' ||
+         c == '\r';
 }
 
 int radix_of(Base base) noexcept {
@@ -60,12 +61,16 @@ std::optional<mpz_class> parse_integer(std::string_view text, Base base) {
     text.remove_prefix(1);
   }
 
+  // A 0x/0b/0o prefix is only accepted when it
+  // matches the requested base.
   const int radix = radix_of(base);
-  // A 0x/0b/0o prefix is only accepted when it matches the requested base.
   bool after_prefix = false;
+
   const auto has_prefix = [text](char lower) {
-    return text.size() >= 2 && text[0] == '0' && (text[1] == lower || text[1] == lower - 'a' + 'A');
+    return text.size() >= 2 && text[0] == '0' &&
+           (text[1] == lower || text[1] == lower - 'a' + 'A');
   };
+
   if (radix == 16 && has_prefix('x')) {
     text.remove_prefix(2);
     after_prefix = true;
@@ -103,11 +108,14 @@ std::optional<mpz_class> parse_integer(std::string_view text, Base base) {
       digits.push_back(c);
       prev_digit = true;
       after_prefix = false;
+
     } else if (c == '_') {
-      // '_' only between digits or just after a base prefix, and never
-      // doubled.
-      if ((!prev_digit && !after_prefix) || i + 1 == text.size() || digit(text[i + 1]) < 0)
+      // '_' only between digits or just after a base prefix,
+      // and never doubled.
+      if ((!prev_digit && !after_prefix) || i + 1 == text.size() ||
+          digit(text[i + 1]) < 0)
         return std::nullopt;
+
       prev_digit = false;
       after_prefix = false;
     } else {
@@ -126,11 +134,13 @@ std::optional<mpz_class> parse_integer(std::string_view text, Base base) {
   return out;
 }
 
-ParseResult parse_args(int argc, const char *const argv[], std::ostream &out, std::ostream &err) {
+ParseResult parse_args(int argc, const char *const argv[], std::ostream &out,
+                       std::ostream &err) {
   CLI::App app{"lenstra"};
   std::string number_text, base_text = "dec", seed_text;
   unsigned curves = 100, rounds = 40, max_level = 5;
-  const unsigned default_threads = std::max(1u, std::thread::hardware_concurrency());
+  const unsigned default_threads =
+      std::max(1u, std::thread::hardware_concurrency());
   unsigned threads = default_threads;
   unsigned long b1 = 10000, b2 = 0;
   bool verbose = false, json = false;
@@ -143,7 +153,8 @@ ParseResult parse_args(int argc, const char *const argv[], std::ostream &out, st
   app.add_option("--b1", b1, "ECM smoothness bound");
   app.add_option("--b2", b2, "ECM stage 2 bound (0 disables)");
   app.add_option("--max-level", max_level, "highest auto-scaling level (1..5)");
-  app.add_option("--threads", threads, "ECM worker threads (default: hardware concurrency)");
+  app.add_option("--threads", threads,
+                 "ECM worker threads (default: hardware concurrency)");
   app.add_option("--seed", seed_text, "seed for the random number generator");
   app.add_flag("-v,--verbose", verbose, "verbose log on stderr");
   app.add_flag("--json", json, "emit structured JSON output");
@@ -152,8 +163,6 @@ ParseResult parse_args(int argc, const char *const argv[], std::ostream &out, st
     app.parse(argc, argv);
   } catch (const CLI::Error &e) {
     app.exit(e, out, err);
-    // CLI11 has its own exit codes; every usage error must be 2, help/version
-    // 0.
     return {std::nullopt, e.get_exit_code() == 0 ? 0 : 2};
   }
 
@@ -181,6 +190,7 @@ ParseResult parse_args(int argc, const char *const argv[], std::ostream &out, st
     err << "--b2 must be <= " << kMaxB2 << '\n';
     return {std::nullopt, 2};
   }
+
   // A stage 2 bound not above B1 leaves stage 2 empty. Checked only against an
   // explicit --b1: with auto-scaling B1 changes per level.
   if (app.count("--b2") != 0 && b2 != 0 && app.count("--b1") != 0 && b2 <= b1) {
@@ -219,7 +229,8 @@ ParseResult parse_args(int argc, const char *const argv[], std::ostream &out, st
 
   auto number = parse_integer(number_text, base);
   if (!number) {
-    err << "'" << number_text << "' is not a valid number in base " << name_of(base) << '\n';
+    err << "'" << number_text << "' is not a valid number in base "
+        << name_of(base) << '\n';
     return {std::nullopt, 2};
   }
   if (*number < 2) {
@@ -227,8 +238,8 @@ ParseResult parse_args(int argc, const char *const argv[], std::ostream &out, st
     return {std::nullopt, 2};
   }
   if (mpz_sizeinbase(number->get_mpz_t(), 10) > kMaxDigits) {
-    err << "--number has more than " << kMaxDigits << " digits: '" << number_text.substr(0, 40)
-        << "...'\n";
+    err << "--number has more than " << kMaxDigits << " digits: '"
+        << number_text.substr(0, 40) << "...'\n";
     return {std::nullopt, 2};
   }
 
@@ -242,8 +253,8 @@ ParseResult parse_args(int argc, const char *const argv[], std::ostream &out, st
   args.options.rounds = rounds;
   args.options.max_level = max_level;
   args.options.threads = threads;
-  args.options.auto_params =
-      app.get_option("--b1")->count() == 0 && app.get_option("--curves")->count() == 0;
+  args.options.auto_params = app.get_option("--b1")->count() == 0 &&
+                             app.get_option("--curves")->count() == 0;
   args.options.verbose = verbose;
   args.seed = seed;
   args.json = json;

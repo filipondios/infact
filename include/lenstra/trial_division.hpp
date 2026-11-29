@@ -1,7 +1,7 @@
 #pragma once
-#include <gmpxx.h>
 
 #include "lenstra/factor.hpp"
+#include <gmpxx.h>
 
 namespace lenstra {
 

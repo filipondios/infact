@@ -1,7 +1,7 @@
 #pragma once
-#include <gmpxx.h>
 
 #include <functional>
+#include <gmpxx.h>
 #include <optional>
 
 namespace lenstra {
@@ -25,16 +25,21 @@ struct LadderResult {
 };
 
 /// Montgomery ladder over k in XZ coordinates, with gcd checkpoints.
-LadderResult montgomery_ladder(const mpz_class &n, const SuyamaParams &params, const mpz_class &k);
+LadderResult montgomery_ladder(const mpz_class &n, const SuyamaParams &params,
+                               const mpz_class &k);
 
 /// Same ladder starting from an arbitrary point (used by stage 2).
-LadderResult montgomery_ladder_from(const mpz_class &n, const SuyamaParams &params,
-                                    const mpz_class &bx, const mpz_class &bz, const mpz_class &k);
+LadderResult montgomery_ladder_from(const mpz_class &n,
+                                    const SuyamaParams &params,
+                                    const mpz_class &bx, const mpz_class &bz,
+                                    const mpz_class &k);
 
-/// Stage 2 continuation for orders with one large prime in (b1, b2]. `cancelled`, when given,
-/// is polled between batches of giant steps; returning true abandons the curve (nullopt).
-std::optional<mpz_class> ecm_stage2(const mpz_class &n, const SuyamaParams &params,
-                                    const LadderResult &q, unsigned long b1, unsigned long b2,
-                                    const std::function<bool()> &cancelled = {});
+/// Stage 2 continuation for orders with one large prime in (b1, b2].
+/// `cancelled`, when given, is polled between batches of giant steps; returning
+/// true abandons the curve (nullopt).
+std::optional<mpz_class>
+ecm_stage2(const mpz_class &n, const SuyamaParams &params,
+           const LadderResult &q, unsigned long b1, unsigned long b2,
+           const std::function<bool()> &cancelled = {});
 
 } // namespace lenstra

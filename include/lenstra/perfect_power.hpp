@@ -1,6 +1,6 @@
 #pragma once
-#include <gmpxx.h>
 
+#include <gmpxx.h>
 #include <optional>
 
 namespace lenstra {

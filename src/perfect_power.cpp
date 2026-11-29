@@ -8,6 +8,7 @@ std::optional<mpz_class> perfect_power_root(const mpz_class &n) {
 
   const mp_bitcnt_t max_exponent = mpz_sizeinbase(n.get_mpz_t(), 2);
   mpz_class root, exponent_value;
+
   for (unsigned long k = 2; k <= max_exponent; ++k) {
     exponent_value = k;
     if (mpz_probab_prime_p(exponent_value.get_mpz_t(), 25) == 0)
