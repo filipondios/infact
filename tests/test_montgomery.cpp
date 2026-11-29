@@ -136,3 +136,97 @@ TEST_CASE("Suyama reports a factor when the denominator is not invertible", "[mo
   REQUIRE(made.factor.has_value());
   REQUIRE(*made.factor == 13);
 }
+
+TEST_CASE("stage 2 finds the factor on a large share of the curves stage 1 misses",
+          "[montgomery][ecm][stage2]") {
+  // p ~ 10^12, q ~ 10^42, B1 = 2000. A stage 2 that walks wrong points finds
+  // nothing (0 of 600); a correct one finds well over 90.
+  mpz_class p, q;
+  mpz_nextprime(p.get_mpz_t(), mpz_class("1000000000000").get_mpz_t());
+  mpz_nextprime(q.get_mpz_t(),
+                mpz_class("1000000000000000000000000000000000000000000").get_mpz_t());
+  const mpz_class n = p * q;
+  constexpr unsigned long b1 = 2000, b2 = 100 * b1;
+  const mpz_class k = lenstra::ecm_multiplier(b1);
+
+  int missed_by_stage1 = 0, found_by_stage2 = 0;
+  for (int i = 0; i < 600; ++i) {
+    const auto made = lenstra::suyama(n, mpz_class(1000 + 31 * i));
+    if (made.factor || !made.params)
+      continue;
+    const auto ladder = lenstra::montgomery_ladder(n, *made.params, k);
+    if (ladder.factor)
+      continue; // stage 1 already succeeded on this curve
+    ++missed_by_stage1;
+    const auto factor = lenstra::ecm_stage2(n, *made.params, ladder, b1, b2);
+    if (factor) {
+      REQUIRE(*factor > 1);
+      REQUIRE(*factor < n);
+      REQUIRE(n % *factor == 0);
+      ++found_by_stage2;
+    }
+  }
+  INFO("curves missed by stage 1: " << missed_by_stage1);
+  REQUIRE(found_by_stage2 >= 90);
+}
+
+namespace {
+
+// Independent oracle: does some prime l in (b1, b2] satisfy l * Q = O modulo the prime p?
+bool order_hits_a_prime_in_window(const mpz_class &p, const lenstra::SuyamaParams &params,
+                                  const lenstra::LadderResult &stage1, unsigned long b1,
+                                  unsigned long b2) {
+  const mpz_class qx = reduced(stage1.x, p), qz = reduced(stage1.z, p);
+  if (qz == 0)
+    return false; // stage 1 already caught it
+  const lenstra::SuyamaParams mod_p{reduced(params.x, p), reduced(params.z, p),
+                                    reduced(params.a24, p)};
+  mpz_class l(static_cast<unsigned long>(b1));
+  for (;;) {
+    mpz_nextprime(l.get_mpz_t(), l.get_mpz_t());
+    if (l > b2)
+      return false;
+    if (lenstra::montgomery_ladder_from(p, mod_p, qx, qz, l).z == 0)
+      return true;
+  }
+}
+
+} // namespace
+
+TEST_CASE("stage 2 covers every prime between b1 and b2 including the stretch just above b1",
+          "[montgomery][stage2]") {
+  struct Case {
+    unsigned long p_start, b1, b2;
+    int curves;
+  };
+  mpz_class q;
+  mpz_nextprime(q.get_mpz_t(), mpz_class("1000000000000000000000000000000").get_mpz_t());
+
+  int oracle_hits = 0;
+  // b2 = 10 * b1 on purpose: a prime l > b1 then has no multiple t*l <= b2 with t coprime
+  // to 210 other than l itself, so only a window that really contains l can find it.
+  // With p ~ 5000 and b1 = 120 many orders end in a prime inside the first window (120, 315).
+  for (const Case c : {Case{5000, 120, 1200, 600}, Case{1000000, 2000, 20000, 300}}) {
+    mpz_class p;
+    mpz_nextprime(p.get_mpz_t(), mpz_class(c.p_start).get_mpz_t());
+    const mpz_class n = p * q;
+    const mpz_class k = lenstra::ecm_multiplier(c.b1);
+    for (int sigma = 6; sigma < 6 + c.curves; ++sigma) {
+      const auto made = lenstra::suyama(n, mpz_class(sigma));
+      if (!made.params)
+        continue;
+      const auto stage1 = lenstra::montgomery_ladder(n, *made.params, k);
+      if (stage1.factor)
+        continue;
+      // The oracle works modulo p alone; stage 1 on n reduces to the same point mod p.
+      if (!order_hits_a_prime_in_window(p, *made.params, stage1, c.b1, c.b2))
+        continue;
+      ++oracle_hits;
+      const auto factor = lenstra::ecm_stage2(n, *made.params, stage1, c.b1, c.b2);
+      INFO("p = " << p << ", b1 = " << c.b1 << ", sigma = " << sigma);
+      REQUIRE(factor.has_value());
+      REQUIRE(*factor == p);
+    }
+  }
+  REQUIRE(oracle_hits >= 20); // the loop is not vacuous
+}

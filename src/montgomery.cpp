@@ -1,47 +1,32 @@
 #include "lenstra/montgomery.hpp"
 
+#include <algorithm>
 #include <cstddef>
+#include <functional>
 #include <numeric>
 #include <utility>
 
 namespace lenstra {
 namespace {
 
-constexpr std::size_t kBlock = 128;
-
 struct Work {
   mpz_t n, a24;
   mpz_t r0x, r0z, r1x, r1z, bx, bz;
-  mpz_t cx, cz, cx1, cz1;
   mpz_t t[5], g;
 
   Work() {
-    mpz_inits(n, a24, r0x, r0z, r1x, r1z, bx, bz, cx, cz, cx1, cz1, g, nullptr);
+    mpz_inits(n, a24, r0x, r0z, r1x, r1z, bx, bz, g, nullptr);
     for (auto &v : t)
       mpz_init(v);
   }
   ~Work() {
-    mpz_clears(n, a24, r0x, r0z, r1x, r1z, bx, bz, cx, cz, cx1, cz1, g, nullptr);
+    mpz_clears(n, a24, r0x, r0z, r1x, r1z, bx, bz, g, nullptr);
     for (auto &v : t)
       mpz_clear(v);
   }
   Work(const Work &) = delete;
   Work &operator=(const Work &) = delete;
 };
-
-void save(Work &w) {
-  mpz_set(w.cx, w.r0x);
-  mpz_set(w.cz, w.r0z);
-  mpz_set(w.cx1, w.r1x);
-  mpz_set(w.cz1, w.r1z);
-}
-
-void restore(Work &w) {
-  mpz_set(w.r0x, w.cx);
-  mpz_set(w.r0z, w.cz);
-  mpz_set(w.r1x, w.cx1);
-  mpz_set(w.r1z, w.cz1);
-}
 
 void double_point(Work &w, mpz_t x, mpz_t z) {
   mpz_add(w.t[0], x, z);
@@ -146,7 +131,7 @@ LadderResult montgomery_ladder_from(const mpz_class &n, const SuyamaParams &para
   double_point(w, w.r1x, w.r1z);
 
   const std::size_t total = static_cast<std::size_t>(mpz_sizeinbase(k.get_mpz_t(), 2)) - 1;
-  auto step = [&](std::size_t s) {
+  for (std::size_t s = 0; s < total; ++s) {
     const mp_bitcnt_t bit = static_cast<mp_bitcnt_t>(total - 1 - s);
     if (mpz_tstbit(k.get_mpz_t(), bit)) {
       add_point(w, w.r0x, w.r0z, w.r1x, w.r1z, w.bx, w.bz);
@@ -155,41 +140,18 @@ LadderResult montgomery_ladder_from(const mpz_class &n, const SuyamaParams &para
       add_point(w, w.r1x, w.r1z, w.r0x, w.r0z, w.bx, w.bz);
       double_point(w, w.r0x, w.r0z);
     }
-  };
-  auto check = [&]() -> bool {
-    mpz_gcd(w.g, w.r0z, w.n);
-    if (mpz_cmp_ui(w.g, 1) > 0 && mpz_cmp(w.g, w.n) < 0) {
-      mpz_class factor;
-      mpz_set(factor.get_mpz_t(), w.g);
-      out.factor = std::move(factor);
-      return true;
-    }
-    return false;
-  };
-
-  save(w);
-  for (std::size_t s = 0; s < total; ++s) {
-    if (s % kBlock == 0)
-      save(w);
-    step(s);
-    if ((s + 1) % kBlock != 0 && s + 1 != total)
-      continue;
-    if (check())
-      return out;
-    if (mpz_cmp(w.g, w.n) == 0) {
-      // All factors fell in one block: replay it one step at a time.
-      restore(w);
-      for (std::size_t j = (s / kBlock) * kBlock; j <= s; ++j) {
-        step(j);
-        if (check())
-          return out;
-      }
-    }
   }
 
+  // One gcd at the end. A prefix of the bits of k is not a smooth multiple of
+  // anything, so intermediate checkpoints say nothing; callers that need to
+  // recover from gcd == n split k into blocks of prime powers (see ecm_stage1).
   mpz_set(out.x.get_mpz_t(), w.r0x);
   mpz_set(out.z.get_mpz_t(), w.r0z);
-  if (check()) {
+  mpz_gcd(w.g, w.r0z, w.n);
+  if (mpz_cmp_ui(w.g, 1) > 0 && mpz_cmp(w.g, w.n) < 0) {
+    mpz_class factor;
+    mpz_set(factor.get_mpz_t(), w.g);
+    out.factor = std::move(factor);
     out.x = 0;
     out.z = 0;
   }
@@ -203,25 +165,30 @@ LadderResult montgomery_ladder(const mpz_class &n, const SuyamaParams &params, c
 namespace {
 
 constexpr unsigned kD = 210;
+constexpr int kBabySteps = 24;     // j in [1, kD/2) coprime to kD: phi(210) / 2
+constexpr unsigned kGcdEvery = 64; // giant steps per gcd; each batch can be replayed on a miss
 
 struct Stage2Work {
-  mpz_t baby_x[48], baby_z[48];
+  mpz_t baby_x[kBabySteps], baby_z[kBabySteps];
   mpz_t dq_x, dq_z, prev_x, prev_z, cur_x, cur_z, old_x, old_z;
-  mpz_t prod, g, diff, tmp;
+  mpz_t ck_prev_x, ck_prev_z, ck_cur_x, ck_cur_z; // state at the start of a batch
+  mpz_t prod, step_prod, g, diff, tmp;
 
   Stage2Work() {
-    for (int i = 0; i < 48; ++i) {
+    for (int i = 0; i < kBabySteps; ++i) {
       mpz_init(baby_x[i]);
       mpz_init(baby_z[i]);
     }
-    mpz_inits(dq_x, dq_z, prev_x, prev_z, cur_x, cur_z, old_x, old_z, prod, g, diff, tmp, nullptr);
+    mpz_inits(dq_x, dq_z, prev_x, prev_z, cur_x, cur_z, old_x, old_z, ck_prev_x, ck_prev_z,
+              ck_cur_x, ck_cur_z, prod, step_prod, g, diff, tmp, nullptr);
   }
   ~Stage2Work() {
-    for (int i = 0; i < 48; ++i) {
+    for (int i = 0; i < kBabySteps; ++i) {
       mpz_clear(baby_x[i]);
       mpz_clear(baby_z[i]);
     }
-    mpz_clears(dq_x, dq_z, prev_x, prev_z, cur_x, cur_z, old_x, old_z, prod, g, diff, tmp, nullptr);
+    mpz_clears(dq_x, dq_z, prev_x, prev_z, cur_x, cur_z, old_x, old_z, ck_prev_x, ck_prev_z,
+               ck_cur_x, ck_cur_z, prod, step_prod, g, diff, tmp, nullptr);
   }
   Stage2Work(const Stage2Work &) = delete;
   Stage2Work &operator=(const Stage2Work &) = delete;
@@ -229,8 +196,12 @@ struct Stage2Work {
 
 } // namespace
 
+// Covers every integer c = m*D +- j (gcd(j, D) = 1, 0 < j < D/2) with b1 < c <= b2: the curve
+// point Q has order dividing c exactly when (m*D)Q = +-(j)Q, i.e. when X_mD * Z_j - X_j * Z_mD
+// vanishes modulo a prime of n. Using only j < D/2 and both signs visits each integer once.
 std::optional<mpz_class> ecm_stage2(const mpz_class &n, const SuyamaParams &params,
-                                    const LadderResult &q, unsigned long b1, unsigned long b2) {
+                                    const LadderResult &q, unsigned long b1, unsigned long b2,
+                                    const std::function<bool()> &cancelled) {
   if (b2 <= b1 || q.z == 0)
     return std::nullopt;
 
@@ -240,7 +211,7 @@ std::optional<mpz_class> ecm_stage2(const mpz_class &n, const SuyamaParams &para
   mpz_set(w.a24, params.a24.get_mpz_t());
 
   int count = 0;
-  for (unsigned j = 1; j < kD && count < 48; ++j) {
+  for (unsigned j = 1; j < kD / 2; ++j) {
     if (std::gcd(j, kD) != 1)
       continue;
     const auto baby = montgomery_ladder_from(n, params, q.x, q.z, mpz_class(j));
@@ -250,43 +221,113 @@ std::optional<mpz_class> ecm_stage2(const mpz_class &n, const SuyamaParams &para
     mpz_set(s.baby_z[count], baby.z.get_mpz_t());
     ++count;
   }
+
+  // Start at the giant step whose window contains b1 + 1, so the stretch just above B1
+  // is covered. From m = 2 on, (m-1)D and mD are available for differential addition; for
+  // m = 1 the first step is a doubling instead.
+  unsigned long m = std::max(1UL, b1 / kD);
   const auto dq = montgomery_ladder_from(n, params, q.x, q.z, mpz_class(kD));
-  const auto twice = montgomery_ladder_from(n, params, q.x, q.z, mpz_class(2 * kD));
   if (dq.factor)
     return dq.factor;
-  if (twice.factor)
-    return twice.factor;
   mpz_set(s.dq_x, dq.x.get_mpz_t());
   mpz_set(s.dq_z, dq.z.get_mpz_t());
-  mpz_set(s.prev_x, dq.x.get_mpz_t());
-  mpz_set(s.prev_z, dq.z.get_mpz_t());
-  mpz_set(s.cur_x, twice.x.get_mpz_t());
-  mpz_set(s.cur_z, twice.z.get_mpz_t());
+  bool have_prev = m > 1;
+  if (have_prev) {
+    const auto prev = montgomery_ladder_from(n, params, q.x, q.z, mpz_class((m - 1) * kD));
+    if (prev.factor)
+      return prev.factor;
+    mpz_set(s.prev_x, prev.x.get_mpz_t());
+    mpz_set(s.prev_z, prev.z.get_mpz_t());
+  }
+  const auto cur = montgomery_ladder_from(n, params, q.x, q.z, mpz_class(m * kD));
+  if (cur.factor)
+    return cur.factor;
+  mpz_set(s.cur_x, cur.x.get_mpz_t());
+  mpz_set(s.cur_z, cur.z.get_mpz_t());
 
-  for (unsigned long value = 2 * kD; value <= b2 + kD; value += kD) {
-    if (value > kD) {
-      mpz_set(s.old_x, s.cur_x);
-      mpz_set(s.old_z, s.cur_z);
+  // (cur, prev) <- (cur + D, cur) by differential addition (cur - D = prev).
+  auto advance = [&]() {
+    mpz_set(s.old_x, s.cur_x);
+    mpz_set(s.old_z, s.cur_z);
+    if (have_prev)
       add_point(w, s.cur_x, s.cur_z, s.dq_x, s.dq_z, s.prev_x, s.prev_z);
-      mpz_set(s.prev_x, s.old_x);
-      mpz_set(s.prev_z, s.old_z);
-    }
-    if (value <= b1)
-      continue;
+    else
+      double_point(w, s.cur_x, s.cur_z); // 2 * (1 * D); there is no 0 * D to subtract
+    mpz_set(s.prev_x, s.old_x);
+    mpz_set(s.prev_z, s.old_z);
+    have_prev = true;
+  };
+  // diff_i = X_cur * Z_baby_i - X_baby_i * Z_cur, reduced mod n.
+  auto term = [&](int i) {
+    mpz_mul(s.tmp, s.cur_x, s.baby_z[i]);
+    mpz_mul(s.diff, s.baby_x[i], s.cur_z);
+    mpz_sub(s.diff, s.tmp, s.diff);
+    mpz_mod(s.diff, s.diff, n.get_mpz_t());
+  };
+  auto proper = [&]() { return mpz_cmp_ui(s.g, 1) > 0 && mpz_cmp(s.g, n.get_mpz_t()) < 0; };
+  auto take_g = [&]() {
+    mpz_class factor;
+    mpz_set(factor.get_mpz_t(), s.g);
+    return factor;
+  };
+  // The window of giant step m starts at m*D - D/2: stop once it is above b2, that is
+  // for m > floor((b2 + D/2) / D), written so that it cannot overflow.
+  const unsigned long last_m = b2 / kD + (b2 % kD >= kD / 2 ? 1 : 0);
+  auto in_range = [&](unsigned long step) { return step <= last_m; };
+
+  while (in_range(m)) {
+    if (cancelled && cancelled())
+      return std::nullopt;
+    mpz_set(s.ck_cur_x, s.cur_x);
+    mpz_set(s.ck_cur_z, s.cur_z);
+    mpz_set(s.ck_prev_x, s.prev_x);
+    mpz_set(s.ck_prev_z, s.prev_z);
+    const bool ck_have_prev = have_prev;
+    const unsigned long batch_start = m;
+
+    // One gcd per batch of giant steps: the product of all their terms.
     mpz_set_ui(s.prod, 1);
-    for (int i = 0; i < count; ++i) {
-      mpz_mul(s.tmp, s.cur_x, s.baby_z[i]);
-      mpz_mul(s.diff, s.baby_x[i], s.cur_z);
-      mpz_sub(s.diff, s.tmp, s.diff);
-      mpz_mod(s.diff, s.diff, n.get_mpz_t());
-      mpz_mul(s.prod, s.prod, s.diff);
-      mpz_mod(s.prod, s.prod, n.get_mpz_t());
+    for (unsigned k = 0; k < kGcdEvery && in_range(m); ++k, ++m) {
+      for (int i = 0; i < count; ++i) {
+        term(i);
+        mpz_mul(s.prod, s.prod, s.diff);
+        mpz_mod(s.prod, s.prod, n.get_mpz_t());
+      }
+      advance();
     }
     mpz_gcd(s.g, s.prod, n.get_mpz_t());
-    if (mpz_cmp_ui(s.g, 1) > 0 && mpz_cmp(s.g, n.get_mpz_t()) < 0) {
-      mpz_class factor;
-      mpz_set(factor.get_mpz_t(), s.g);
-      return factor;
+    if (proper())
+      return take_g();
+    if (mpz_cmp(s.g, n.get_mpz_t()) != 0)
+      continue;
+
+    // Every prime of n divided the batch product: replay it from the checkpoint, one
+    // giant step at a time and, if a step alone gives n, one term at a time. Replaying
+    // walks the same steps, so the state ends where the batch ended.
+    mpz_set(s.cur_x, s.ck_cur_x);
+    mpz_set(s.cur_z, s.ck_cur_z);
+    mpz_set(s.prev_x, s.ck_prev_x);
+    mpz_set(s.prev_z, s.ck_prev_z);
+    have_prev = ck_have_prev;
+    for (unsigned long step = batch_start; step < m; ++step) {
+      mpz_set_ui(s.step_prod, 1);
+      for (int i = 0; i < count; ++i) {
+        term(i);
+        mpz_mul(s.step_prod, s.step_prod, s.diff);
+        mpz_mod(s.step_prod, s.step_prod, n.get_mpz_t());
+      }
+      mpz_gcd(s.g, s.step_prod, n.get_mpz_t());
+      if (proper())
+        return take_g();
+      if (mpz_cmp(s.g, n.get_mpz_t()) == 0) {
+        for (int i = 0; i < count; ++i) {
+          term(i);
+          mpz_gcd(s.g, s.diff, n.get_mpz_t());
+          if (proper())
+            return take_g();
+        }
+      }
+      advance();
     }
   }
   return std::nullopt;
