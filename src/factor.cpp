@@ -20,6 +20,11 @@ namespace {
 struct Work {
   mpz_class value;
   unsigned power = 1;
+  // A value no one has tried to split yet. Trial division and Pollard rho run
+  // once per value, so a value that survived a level (fresh == false) does not
+  // pay for them again, while any new cofactor created at a higher level does.
+  bool fresh = true;
+  FactorOrigin origin; // how this value was obtained, inherited by the primes it yields
 };
 
 struct Level {
@@ -47,13 +52,12 @@ Result factorize(const mpz_class &n, const Options &options, Rng &rng, std::ostr
   if (n == 1)
     return result;
 
-  std::vector<Work> pending{{n, 1}};
-  auto note = [&](const mpz_class &prime, const Options &o) {
-    if (options.auto_params)
-      result.bounds[prime] = {o.b1, o.b2.value_or(100UL * o.b1)};
+  std::vector<Work> pending{{n, 1, true, {Method::Primality, 0, 0, 0}}};
+  auto note = [&](const mpz_class &prime, const FactorOrigin &origin) {
+    result.origins.try_emplace(prime, origin);
   };
 
-  auto process = [&](const Options &o, bool prelude, std::vector<Work> &next) {
+  auto process = [&](const Options &o, std::vector<Work> &next) {
     while (!pending.empty()) {
       const Work current = std::move(pending.back());
       pending.pop_back();
@@ -63,21 +67,22 @@ Result factorize(const mpz_class &n, const Options &options, Rng &rng, std::ostr
 
       if (is_prime(value, options.rounds)) {
         result.primes[value] += current.power;
-        note(value, o);
+        note(value, current.origin);
         continue;
       }
 
-      if (prelude) {
+      if (current.fresh) {
         const auto small = trial_division(value);
         if (!small.factors.empty()) {
+          const FactorOrigin by_trial{Method::TrialDivision, 0, 0, 0};
           for (const auto &[p, e] : small.factors) {
             result.primes[p] += current.power * e;
-            note(p, o);
+            note(p, by_trial);
           }
           if (options.verbose)
             log << "Found " << small.factors.size() << " small factor(s) by trial division\n";
           if (small.cofactor > 1)
-            pending.push_back({small.cofactor, current.power});
+            pending.push_back({small.cofactor, current.power, true, by_trial});
           continue;
         }
       }
@@ -86,29 +91,36 @@ Result factorize(const mpz_class &n, const Options &options, Rng &rng, std::ostr
         mpz_class exact_root;
         const auto exponent =
             mpz_remove(exact_root.get_mpz_t(), value.get_mpz_t(), root->get_mpz_t());
-        pending.push_back({*root, current.power * static_cast<unsigned>(exponent)});
+        pending.push_back({*root,
+                           current.power * static_cast<unsigned>(exponent),
+                           true,
+                           {Method::PerfectPower, 0, 0, 0}});
         continue;
       }
 
-      if (prelude) {
+      if (current.fresh) {
         if (const auto rho = pollard_rho(value, rng); rho && valid_divisor(*rho, value)) {
           if (options.verbose)
             log << "Found factor " << *rho << " by Pollard rho\n";
-          pending.push_back({*rho, current.power});
-          pending.push_back({value / *rho, current.power});
+          const FactorOrigin by_rho{Method::Rho, 0, 0, 0};
+          pending.push_back({*rho, current.power, true, by_rho});
+          pending.push_back({value / *rho, current.power, true, by_rho});
           continue;
         }
       }
 
+      const unsigned long b2 = o.b2.value_or(100UL * o.b1);
+      result.last_ecm = EcmParams{o.b1, b2, o.curves};
       const auto d = ecm(value, o, rng, log);
       if (!d || !valid_divisor(*d, value)) {
-        next.push_back(current);
+        next.push_back({current.value, current.power, false, current.origin});
         continue;
       }
+      const FactorOrigin by_ecm{Method::Ecm, o.b1, b2, o.curves};
       if (options.verbose)
         log << "Found factor " << *d << " by ECM\n";
-      pending.push_back({*d, current.power});
-      pending.push_back({value / *d, current.power});
+      pending.push_back({*d, current.power, true, by_ecm});
+      pending.push_back({value / *d, current.power, true, by_ecm});
     }
   };
 
@@ -121,12 +133,12 @@ Result factorize(const mpz_class &n, const Options &options, Rng &rng, std::ostr
         level_options.b2 = kLevels[i].b2;
       level_options.curves = kLevels[i].curves;
       std::vector<Work> next;
-      process(level_options, i == 0, next);
+      process(level_options, next);
       pending = std::move(next);
     }
   } else {
     std::vector<Work> next;
-    process(options, true, next);
+    process(options, next);
     pending = std::move(next);
   }
   result.unfactored.reserve(pending.size());

@@ -1,6 +1,7 @@
 #include "lenstra/format.hpp"
 
 #include <iomanip>
+#include <map>
 #include <sstream>
 #include <string>
 
@@ -44,6 +45,13 @@ bool is_prime_result(const Factors &factors) {
   return factors.size() == 1 && factors.begin()->second == 1;
 }
 
+/// Something worth showing: a prime was found, or the cofactors are not just {n}.
+bool has_partial(const mpz_class &n, const Result &result) {
+  if (!result.primes.empty())
+    return true;
+  return !(result.unfactored.size() == 1 && result.unfactored.front() == n);
+}
+
 } // namespace
 
 std::string format_number(const mpz_class &n, Base base) {
@@ -78,9 +86,11 @@ std::string format_result(const mpz_class &n, const Factors &factors, Base base)
 
 std::string format_failure(const mpz_class &n, const Result &result, const Options &options,
                            Base base) {
-  const std::string suggestion = " with b1=" + std::to_string(options.b1) + " and " +
-                                 std::to_string(options.curves) + " curves. Try larger values.";
-  if (result.primes.empty())
+  const unsigned long b1 = result.last_ecm ? result.last_ecm->b1 : options.b1;
+  const unsigned curves = result.last_ecm ? result.last_ecm->curves : options.curves;
+  const std::string suggestion = " with b1=" + std::to_string(b1) + " and " +
+                                 std::to_string(curves) + " curves. Try larger values.";
+  if (!has_partial(n, result))
     return "Could not factorize " + format_number(n, base) + suggestion;
 
   std::string out = format_number(n, base) + " = ";
@@ -99,12 +109,27 @@ std::string format_failure(const mpz_class &n, const Result &result, const Optio
     first = false;
     out += "[C" + std::to_string(composite.get_str().size()) + "]";
   }
-  return out + "  (incomplete: unfactored composite " + result.unfactored.front().get_str() + ")" +
-         suggestion;
+
+  // Distinct cofactors, with their multiplicity when repeated.
+  std::map<mpz_class, unsigned> distinct;
+  for (const auto &composite : result.unfactored)
+    ++distinct[composite];
+  std::string list;
+  for (const auto &[composite, count] : distinct) {
+    if (!list.empty())
+      list += ", ";
+    list += format_number(composite, base);
+    if (count > 1)
+      list += "^" + std::to_string(count);
+  }
+  const char *label = distinct.size() == 1 && distinct.begin()->second == 1
+                          ? "unfactored composite "
+                          : "unfactored composites ";
+  return out + "  (incomplete: " + label + list + ")" + suggestion;
 }
 
-std::string json_success(const mpz_class &n, const Factors &factors, const Options &options,
-                         const std::map<mpz_class, FactorBounds> &bounds) {
+std::string json_success(const mpz_class &n, const Result &result, const Options &options) {
+  const Factors &factors = result.primes;
   std::ostringstream out;
   out << "{\"number\": " << n.get_str()
       << ", \"prime\": " << (is_prime_result(factors) ? "true" : "false") << ", \"factors\": {";
@@ -115,17 +140,22 @@ std::string json_success(const mpz_class &n, const Factors &factors, const Optio
     first = false;
     out << json_quote(p.get_str()) << ": " << e;
   }
-  out << "}, \"b1\": " << options.b1 << ", \"curves\": " << options.curves;
-  if (!bounds.empty()) {
-    out << ", \"factor_bounds\": {";
-    bool first_bound = true;
-    for (const auto &[p, pair] : bounds) {
-      if (!first_bound)
-        out << ", ";
-      first_bound = false;
-      out << json_quote(p.get_str()) << ": [" << pair.first << ", " << pair.second << "]";
+  out << "}";
+  if (!options.auto_params) {
+    out << ", \"b1\": " << options.b1 << ", \"curves\": " << options.curves;
+  } else {
+    // Only primes that ECM actually produced carry bounds.
+    std::string bounds;
+    for (const auto &[p, origin] : result.origins) {
+      if (origin.method != Method::Ecm)
+        continue;
+      if (!bounds.empty())
+        bounds += ", ";
+      bounds += json_quote(p.get_str()) + ": [" + std::to_string(origin.b1) + ", " +
+                std::to_string(origin.b2) + "]";
     }
-    out << "}";
+    if (!bounds.empty())
+      out << ", \"factor_bounds\": {" << bounds << "}";
   }
   out << "}";
   return out.str();
@@ -134,7 +164,7 @@ std::string json_success(const mpz_class &n, const Factors &factors, const Optio
 std::string json_failure(const mpz_class &n, const std::string &error, const Result &result) {
   std::string out =
       "{\"number\": " + n.get_str() + ", \"factored\": false, \"error\": " + json_quote(error);
-  if (!result.primes.empty()) {
+  if (has_partial(n, result)) {
     out += ", \"factors\": {";
     bool first = true;
     for (const auto &[p, e] : result.primes) {

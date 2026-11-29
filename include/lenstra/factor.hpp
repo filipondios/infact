@@ -22,13 +22,36 @@ struct Options {
   unsigned threads = 0;    // 0 -> hardware_concurrency (at least 1)
 };
 
-using Factors = std::map<mpz_class, unsigned>;                // prime -> exponent, ordered by prime
-using FactorBounds = std::pair<unsigned long, unsigned long>; // B1, B2 that found a prime
+using Factors = std::map<mpz_class, unsigned>; // prime -> exponent, ordered by prime
+
+/// How a prime came out of the factorization.
+enum class Method {
+  Primality,     // the input (or a cofactor handed to us) was already prime
+  TrialDivision, // small prime, or the cofactor left after removing small primes
+  PerfectPower,  // root of a perfect power
+  Rho,           // Pollard rho split
+  Ecm            // ECM split; b1, b2 and curves are the parameters actually used
+};
+
+struct FactorOrigin {
+  Method method = Method::Primality;
+  unsigned long b1 = 0; // only meaningful for Method::Ecm
+  unsigned long b2 = 0; // 0 when stage 2 was disabled
+  unsigned curves = 0;
+};
+
+/// Parameters of one ECM run that was actually attempted.
+struct EcmParams {
+  unsigned long b1 = 0;
+  unsigned long b2 = 0;
+  unsigned curves = 0;
+};
 
 struct Result {
   Factors primes;
-  std::vector<mpz_class> unfactored;        // composite cofactors no method could split
-  std::map<mpz_class, FactorBounds> bounds; // only filled when auto_params is on
+  std::vector<mpz_class> unfactored;         // composite cofactors no method could split
+  std::map<mpz_class, FactorOrigin> origins; // how each prime was found (first discovery)
+  std::optional<EcmParams> last_ecm;         // last ECM run attempted; empty if none ran
   bool complete() const { return unfactored.empty(); }
 };
 

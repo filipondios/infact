@@ -111,7 +111,7 @@ TEST_CASE("auto-scaling finds the 17-digit factor of 2^128+1", "[factor][auto]")
     INFO("seed = " << seed);
     REQUIRE(result.complete());
     REQUIRE(result.primes.size() == 2);
-    REQUIRE(result.bounds.at(mpz_class("59649589127497217")).first == 11000);
+    REQUIRE(result.origins.at(mpz_class("59649589127497217")).b1 == 11000);
   }
 }
 
@@ -122,7 +122,7 @@ TEST_CASE("small factors do not pay higher levels", "[factor][auto]") {
   const mpz_class n = mpz_class(3) * mpz_class(1000003) * mpz_class(1000033);
   const auto result = factorize(n, options, rng, log);
   REQUIRE(result.complete());
-  REQUIRE(result.bounds.at(mpz_class(3)).first == 2000);
+  REQUIRE(result.origins.at(mpz_class(3)).method == Method::TrialDivision);
   REQUIRE(product_of(result) == n);
 }
 
@@ -135,4 +135,38 @@ TEST_CASE("max_level bounds the auto-scaling effort", "[factor][auto]") {
   const auto result =
       factorize(mpz_class("340282366920938463463374607431768211457"), options, rng, log);
   REQUIRE_FALSE(result.complete());
+}
+
+TEST_CASE("perfect powers are detected in cofactors created at higher levels",
+          "[factor][auto][perfect_power]") {
+  // p * q^2 with q = 10^24 + 12369 prime. The square only appears once ECM has
+  // split p off at a level above the first, so it must be checked there too.
+  const mpz_class p("10000000000000793");
+  const mpz_class q("1000000000000000000012369");
+  const mpz_class n = p * q * q;
+  Options options;
+  options.max_level = 3;
+  Rng rng{mpz_class(1)};
+  std::ostringstream log;
+  const auto result = factorize(n, options, rng, log);
+  REQUIRE(result.complete());
+  REQUIRE(result.primes.size() == 2);
+  REQUIRE(result.primes.at(p) == 1);
+  REQUIRE(result.primes.at(q) == 2);
+  REQUIRE(product_of(result) == n);
+}
+
+TEST_CASE("a repeated irreducible composite keeps its multiplicity", "[factor][perfect_power]") {
+  // n = c^2 with c = 154746895980566971744963, a composite that b1=2 cannot split.
+  const mpz_class n("23946601815620414395683098356857066389115871369");
+  Rng rng{mpz_class(1)};
+  std::ostringstream log;
+  Result result;
+  REQUIRE_NOTHROW(result = factorize(n, small_budget(), rng, log));
+  REQUIRE_FALSE(result.complete());
+  REQUIRE(product_of(result) == n);
+  // Both copies of the square root are reported.
+  REQUIRE(result.unfactored.size() == 2);
+  REQUIRE(result.unfactored[0] == result.unfactored[1]);
+  REQUIRE(result.unfactored[0] * result.unfactored[1] == n);
 }

@@ -53,10 +53,9 @@ TEST_CASE("CLI extremo a extremo: casos de la CLI", "[integration]") {
 
   const auto json = run({"-n", "561", "--json"});
   REQUIRE(json.code == 0);
+  // Trial division found everything: no ECM bounds and no unused default b1 / curves.
   REQUIRE(json.out == "{\"number\": 561, \"prime\": false, \"factors\": {\"3\": 1, "
-                      "\"11\": 1, \"17\": 1}, \"b1\": 10000, \"curves\": 100, "
-                      "\"factor_bounds\": {\"3\": [2000, 200000], \"11\": [2000, 200000], "
-                      "\"17\": [2000, 200000]}}\n");
+                      "\"11\": 1, \"17\": 1}}\n");
 
   const auto verbose = run({"-n", "15", "--seed", "7", "-v"});
   REQUIRE(verbose.code == 0);
@@ -91,6 +90,53 @@ TEST_CASE("CLI extremo a extremo: resultado parcial", "[integration]") {
   REQUIRE(json.out.find("\"factored\": false") != std::string::npos);
   REQUIRE(json.out.find("\"factors\": {\"3\": 1}") != std::string::npos);
   REQUIRE(json.out.find("\"unfactored\": [\"154746895980566971744963\"]") != std::string::npos);
+}
+
+TEST_CASE("CLI extremo a extremo: compuesto irreducible repetido no es un fallo interno",
+          "[integration]") {
+  const auto repeated =
+      run({"-n", "23946601815620414395683098356857066389115871369", "--b1", "2", "--curves", "1"});
+  REQUIRE(repeated.code == 1);
+  REQUIRE(repeated.err.find("internal error") == std::string::npos);
+}
+
+TEST_CASE("CLI extremo a extremo: potencia perfecta en un nivel alto", "[integration]") {
+  const auto result =
+      run({"-n", "10000000000000793000247380000000019617235529921610000121322783673", "--seed", "1",
+           "--max-level", "3"});
+  REQUIRE(result.code == 0);
+  REQUIRE(result.out.find("10000000000000793 * 1000000000000000000012369^2") != std::string::npos);
+}
+
+TEST_CASE("CLI extremo a extremo: parámetros informados en modo automático", "[integration]") {
+  const auto small = run({"-n", "21", "--json"});
+  REQUIRE(small.code == 0);
+  REQUIRE(small.out.find("factor_bounds") == std::string::npos);
+  REQUIRE(small.out.find("\"b1\"") == std::string::npos);
+
+  // 2^128+1 needs ECM; with --max-level 1 the failure quotes level 1: B1=2000, 30 curves.
+  const auto level1 = run({"-n", "340282366920938463463374607431768211457", "--max-level", "1",
+                           "--b2", "0", "--seed", "1"});
+  REQUIRE(level1.code == 1);
+  REQUIRE(level1.out.find("with b1=2000 and 30 curves.") != std::string::npos);
+
+  // A prime factor found by ECM does carry the bounds that found it.
+  const auto ecm =
+      run({"-n", "340282366920938463463374607431768211457", "--b2", "0", "--seed", "1", "--json"});
+  REQUIRE(ecm.code == 0);
+  REQUIRE(ecm.out.find("\"59649589127497217\": [11000, 0]") != std::string::npos);
+}
+
+TEST_CASE("CLI extremo a extremo: resultado parcial sin primos", "[integration]") {
+  // n = c^2 with c composite: two equal cofactors and no prime at all.
+  const auto text =
+      run({"-n", "23946601815620414395683098356857066389115871369", "--b1", "2", "--curves", "1"});
+  REQUIRE(text.code == 1);
+  REQUIRE(text.out.find("unfactored composites 154746895980566971744963^2") != std::string::npos);
+  const auto json = run({"-n", "23946601815620414395683098356857066389115871369", "--b1", "2",
+                         "--curves", "1", "--json"});
+  REQUIRE(json.out.find("\"unfactored\": [\"154746895980566971744963\", "
+                        "\"154746895980566971744963\"]") != std::string::npos);
 }
 
 TEST_CASE("CLI extremo a extremo: verbose no contamina el JSON", "[integration]") {
